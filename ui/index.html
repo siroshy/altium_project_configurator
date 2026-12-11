@@ -2,7 +2,137 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Altium Project Configurator</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
 </head>
-<body></body>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <img class="brand-mark" src="assets/chip.png" alt="">
+      <div class="brand">Altium<span> Project Configurator</span></div>
+      <div class="environment">Designer 24</div>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Вкладки конструктора">
+    <div class="shell tabs-inner" role="tablist">
+      <button id="tab-home" role="tab" aria-controls="home" data-tab="home">Домашняя</button>
+      <button id="tab-project" role="tab" aria-controls="project" data-tab="project">Параметры проекта</button>
+      <button id="tab-catalog" role="tab" aria-controls="catalog" data-tab="catalog">Сборка из каталога</button>
+      <button id="tab-save" role="tab" aria-controls="save" data-tab="save">Параметры сохранения проекта</button>
+    </div>
+  </nav>
+
+  <main class="shell">
+    <section id="home" role="tabpanel" aria-labelledby="tab-home">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1>Конструктор проектов <span>Altium</span></h1>
+          <p>Подключите каталоги, выберите версии схемных листов и шаблон платы. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
+          <button type="button" class="primary" data-go="project">Настроить проект <span aria-hidden="true">→</span></button>
+        </div>
+        <figure class="board-feature">
+          <img src="assets/default-pcb.png" alt="Предпросмотр стандартной двухслойной платы">
+          <figcaption><span>Стандартная плата</span><code data-default-tag>0.0.1</code></figcaption>
+        </figure>
+      </div>
+      <div class="home-workflow">
+        <button class="workflow-card" data-go="project">
+          <strong>Параметры проекта</strong>
+          <span id="home-project">Укажите имя проекта</span>
+          <span class="arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="workflow-card" data-go="catalog">
+          <strong>Сборка из каталога</strong>
+          <span id="home-catalog">Подключите каталог JSON</span>
+          <span class="arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="workflow-card" data-go="save">
+          <strong>Параметры сохранения</strong>
+          <span id="home-save">Выберите папку проекта</span>
+          <span class="arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </section>
+
+    <section id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
+      <div class="page-heading">
+        <h1>Параметры проекта</h1>
+        <p>Имя будет использовано для папки и файла проекта.</p>
+      </div>
+      <div class="panel form-panel">
+        <label for="project-name">Имя проекта</label>
+        <input id="project-name" type="text" maxlength="248" placeholder="Например, Controller" autocomplete="off">
+        <p class="hint">Файл проекта <code id="filename">… .PrjPcb</code></p>
+        <p class="note">Верхний схемный лист добавляется инженером в Altium Designer.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="primary" data-go="catalog">К выбору модулей <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+      <div class="page-heading catalog-heading">
+        <div>
+          <h1>Сборка из каталога</h1>
+          <p>Выберите тег в карточке модуля и добавьте его в проект.</p>
+        </div>
+        <button class="primary" id="pick-catalog">Подключить JSON</button>
+      </div>
+      <div id="catalog-message" class="message" role="status" hidden></div>
+      <div class="catalog-layout">
+        <div class="catalog-main">
+          <div class="panel source-panel">
+            <div class="source-heading">
+              <h2>Подключённые каталоги</h2>
+              <button class="text-button" id="standard-catalog">Репозиторий платы</button>
+            </div>
+            <div id="catalogs" class="catalogs"></div>
+          </div>
+          <div class="module-toolbar" id="module-toolbar" hidden>
+            <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
+            <select id="module-kind" aria-label="Тип модуля">
+              <option value="">Все типы</option>
+              <option value="schematic">Схемные листы</option>
+              <option value="pcb">Платы</option>
+            </select>
+          </div>
+          <div id="modules" class="module-grid"></div>
+        </div>
+        <aside class="panel selection">
+          <h2>Состав проекта</h2>
+          <div id="selection" class="selection-list"></div>
+          <button type="button" class="secondary selection-next" data-go="save">К сохранению <span aria-hidden="true">→</span></button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
+      <div class="page-heading">
+        <h1>Параметры сохранения проекта</h1>
+        <p>Конструктор создаст папку проекта внутри выбранной папки.</p>
+      </div>
+      <div class="save-layout">
+        <div class="panel form-panel">
+          <label for="destination">Родительская папка</label>
+          <div class="input-with-button">
+            <input id="destination" type="text" readonly placeholder="Папка не выбрана">
+            <button type="button" class="secondary" id="pick-destination">Выбрать</button>
+          </div>
+          <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
+          <div id="save-message" class="message" role="status" hidden></div>
+          <div class="page-actions">
+            <button type="button" class="primary" id="build-project">Собрать проект</button>
+          </div>
+        </div>
+        <aside class="panel selection">
+          <h2>Файлы проекта</h2>
+          <div id="save-summary" class="selection-list"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
 </html>
