@@ -1,0 +1,185 @@
+use crate::catalog::{ModuleType, ModuleVersion};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashSet,
+    fmt::Write,
+    fs::{self, File, OpenOptions},
+    io::{self, ErrorKind},
+    path::{Path, PathBuf},
+};
+
+const DEFAULT_BOARD: &[u8] = include_bytes!("../../default.PcbDoc");
+const DEFAULT_BOARD_NAME: &str = "default.PcbDoc";
+
+#[derive(Deserialize)]
+pub struct BuildRequest {
+    name: String,
+    destination: PathBuf,
+    modules: Vec<ModuleVersion>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildResult {
+    project_file: PathBuf,
+}
+
+pub fn build(request: BuildRequest) -> Result<BuildResult, String> {
+    let name = request.name.trim();
+    let project_name = format!("{name}.PrjPcb");
+    if !valid_file_name(name) || !valid_file_name(&project_name) {
+        return Err("Введите имя проекта, допустимое для файла в Windows и Linux.".into());
+    }
+    if !request.destination.is_absolute() || !request.destination.is_dir() {
+        return Err("Выберите существующую папку для сохранения.".into());
+    }
+    let target = request.destination.join(name);
+    match target.symlink_metadata() {
+        Ok(_) => return Err(target_exists(&target)),
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "Не удалось проверить «{}». {error}",
+                target.display()
+            ))
+        }
+    }
+
+    let stage = tempfile::Builder::new()
+        .prefix(".altium-")
+        .tempdir_in(&request.destination)
+        .map_err(|error| format!("Не удалось подготовить папку проекта. {error}"))?;
+
+    let mut document_names = Vec::new();
+    let mut seen_names = HashSet::new();
+    let mut board_selected = false;
+    for version in request.modules {
+        let (snapshot, metadata) = version.open().map_err(|error| {
+            format!(
+                "Тег «{}» в «{}». {error}",
+                version.tag.name, version.repository
+            )
+        })?;
+        if metadata.kind == ModuleType::Pcb {
+            if board_selected {
+                return Err(
+                    "Проект может содержать только одну плату. Снимите выбор с лишней платы."
+                        .into(),
+                );
+            }
+            board_selected = true;
+        }
+
+        let filename = metadata.document.rsplit('/').next().unwrap_or_default();
+        if !valid_file_name(filename) {
+            return Err(format!(
+                "Имя файла «{filename}» несовместимо с Windows и Linux."
+            ));
+        }
+        if !seen_names.insert(filename.to_lowercase()) {
+            return Err(format!(
+                "Несколько модулей используют имя файла «{filename}»."
+            ));
+        }
+        snapshot
+            .copy_file(&metadata.document, &stage.path().join(filename))
+            .map_err(|error| format!("«{}» ({}). {error}", metadata.name, version.tag.name))?;
+        document_names.push(filename.to_owned());
+    }
+
+    if !board_selected {
+        write(stage.path(), DEFAULT_BOARD_NAME, DEFAULT_BOARD)?;
+        document_names.push(DEFAULT_BOARD_NAME.into());
+    }
+    let content = project_contents(&document_names);
+    write(stage.path(), &project_name, content.as_bytes())?;
+    document_names.push(project_name.clone());
+    publish(stage.path(), &target, &document_names)?;
+    Ok(BuildResult {
+        project_file: target.join(project_name),
+    })
+}
+
+fn project_contents(documents: &[String]) -> String {
+    let mut output = String::from("\u{feff}[Design]\r\nVersion=1.0\r\nHierarchyMode=0\r\n");
+    for (index, document) in documents.iter().enumerate() {
+        write!(
+            output,
+            "\r\n[Document{}]\r\nDocumentPath={document}\r\nAnnotationEnabled=1\r\n",
+            index + 1
+        )
+        .expect("writing to a String cannot fail");
+    }
+    output
+}
+
+fn write(directory: &Path, filename: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = directory.join(filename);
+    fs::write(&path, bytes).map_err(|error| format!("Не удалось записать «{filename}». {error}"))
+}
+
+fn publish(stage: &Path, target: &Path, filenames: &[String]) -> Result<(), String> {
+    fs::create_dir(target).map_err(|error| {
+        if error.kind() == ErrorKind::AlreadyExists {
+            target_exists(target)
+        } else {
+            format!("Не удалось создать папку «{}». {error}", target.display())
+        }
+    })?;
+    let mut created = Vec::new();
+    for name in filenames {
+        let path = target.join(name);
+        let copy = (|| {
+            let mut source = File::open(stage.join(name))?;
+            let mut destination = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)?;
+            created.push(path);
+            io::copy(&mut source, &mut destination)
+        })();
+        if let Err(error) = copy {
+            for path in created {
+                let _ = fs::remove_file(path);
+            }
+            let _ = fs::remove_dir(target);
+            return Err(format!(
+                "Не удалось сохранить «{name}» в папке проекта. {error}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn target_exists(target: &Path) -> String {
+    format!(
+        "Папка «{}» уже существует. Выберите другое имя или папку сохранения.",
+        target.display()
+    )
+}
+
+fn valid_file_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || stem
+            .strip_prefix("COM")
+            .or_else(|| stem.strip_prefix("LPT"))
+            .is_some_and(|number| {
+                matches!(
+                    number,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            });
+    !reserved
+        && !name.is_empty()
+        && name.encode_utf16().count() <= 255
+        && name.len() <= 255
+        && !name.ends_with([' ', '.'])
+        && !name.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        && !name.chars().any(char::is_control)
+}

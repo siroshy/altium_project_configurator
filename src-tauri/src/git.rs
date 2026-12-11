@@ -1,0 +1,208 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::File,
+    io::{ErrorKind, Read},
+    path::Path,
+    process::{Command, Stdio},
+};
+use tempfile::TempDir;
+
+const SNAPSHOT_REF: &str = "refs/tags/configurator-snapshot";
+const LFS_HEADER: &[u8] = b"version https://git-lfs.github.com/spec/v1\n";
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tag {
+    pub name: String,
+    pub object_id: String,
+}
+
+pub fn repository_address(value: &str, base: &Path) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().any(char::is_control) || value.contains("::") {
+        return Err("Некорректный адрес репозитория.".into());
+    }
+
+    let path = Path::new(value);
+    if path.is_absolute() {
+        return Ok(value.into());
+    }
+    let is_url = value.contains("://");
+    let is_scp = value.split_once(':').is_some_and(|(host, path)| {
+        !host.is_empty() && !host.contains(['/', '\\']) && !path.is_empty()
+    });
+    if is_url || is_scp {
+        return Ok(value.into());
+    }
+    base.join(path)
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "Путь к репозиторию должен быть представлен в Unicode.".into())
+}
+
+pub fn tags(repository: &str) -> Result<Vec<Tag>, String> {
+    let output = git(
+        &std::env::temp_dir(),
+        &[
+            "ls-remote",
+            "--refs",
+            "--tags",
+            "--sort=-version:refname",
+            "--",
+            repository,
+        ],
+    )?;
+    let output = String::from_utf8_lossy(&output);
+    Ok(output
+        .lines()
+        .filter_map(|line| {
+            let (id, reference) = line.split_once('\t')?;
+            Some(Tag {
+                name: reference.strip_prefix("refs/tags/")?.into(),
+                object_id: id.into(),
+            })
+        })
+        .collect())
+}
+
+pub struct Snapshot {
+    directory: TempDir,
+}
+
+impl Snapshot {
+    pub fn fetch(repository: &str, tag: &Tag) -> Result<Self, String> {
+        let object_format = match tag.object_id.len() {
+            40 => "--object-format=sha1",
+            64 => "--object-format=sha256",
+            _ => return Err("Некорректный идентификатор версии Git.".into()),
+        };
+        if !tag.object_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err("Некорректный идентификатор версии Git.".into());
+        }
+        let directory = tempfile::tempdir()
+            .map_err(|error| format!("Не удалось создать временную папку Git. {error}"))?;
+        let reference = format!("refs/tags/{}", tag.name);
+        git(directory.path(), &["check-ref-format", &reference])?;
+        git(
+            directory.path(),
+            &["init", "--bare", "--quiet", "--template=", object_format],
+        )?;
+        let refspec = format!("{reference}:{SNAPSHOT_REF}");
+        git(
+            directory.path(),
+            &[
+                "fetch",
+                "--quiet",
+                "--depth=1",
+                "--no-tags",
+                "--",
+                repository,
+                &refspec,
+            ],
+        )?;
+        let fetched = git(directory.path(), &["rev-parse", SNAPSHOT_REF])?;
+        if String::from_utf8_lossy(&fetched).trim() != tag.object_id {
+            return Err(format!(
+                "Тег «{}» изменился. Обновите список версий.",
+                tag.name
+            ));
+        }
+        Ok(Self { directory })
+    }
+
+    pub fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, String> {
+        let directory = self.directory.path();
+        let object = self.file_object(path)?;
+        let size = git(directory, &["cat-file", "-s", &object])?;
+        let size = String::from_utf8_lossy(&size)
+            .trim()
+            .parse::<u64>()
+            .map_err(|_| format!("Не удалось определить размер файла «{path}»."))?;
+        if size > limit {
+            return Err(format!(
+                "Файл «{path}» превышает допустимый размер ({limit} байт)."
+            ));
+        }
+        let bytes = git(directory, &["cat-file", "blob", &object])?;
+        check_lfs(&bytes, path)?;
+        Ok(bytes)
+    }
+
+    pub fn copy_file(&self, path: &str, destination: &Path) -> Result<(), String> {
+        let object = self.file_object(path)?;
+        let file = File::create(destination).map_err(|error| {
+            format!(
+                "Не удалось создать файл «{}». {error}",
+                destination.display()
+            )
+        })?;
+        git_output(
+            command(self.directory.path(), &["cat-file", "blob", &object])
+                .stdout(Stdio::from(file)),
+        )?;
+        let mut prefix = Vec::new();
+        File::open(destination)
+            .and_then(|file| file.take(LFS_HEADER.len() as u64).read_to_end(&mut prefix))
+            .map_err(|error| format!("Не удалось проверить сохранённый файл «{path}». {error}"))?;
+        check_lfs(&prefix, path)
+    }
+
+    fn file_object(&self, path: &str) -> Result<String, String> {
+        let literal_path = format!(":(literal){path}");
+        let entry = git(
+            self.directory.path(),
+            &["ls-tree", "--full-tree", SNAPSHOT_REF, "--", &literal_path],
+        )?;
+        if !entry.starts_with(b"100644 blob ") && !entry.starts_with(b"100755 blob ") {
+            return Err(format!("В теге отсутствует обычный файл «{path}»."));
+        }
+        Ok(format!("{SNAPSHOT_REF}:{path}"))
+    }
+}
+
+fn check_lfs(bytes: &[u8], path: &str) -> Result<(), String> {
+    if bytes.starts_with(LFS_HEADER) {
+        return Err(format!(
+            "Файл «{path}» хранится в Git LFS. Нужен обычный файл Git."
+        ));
+    }
+    Ok(())
+}
+
+fn command(directory: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new("git");
+    command
+        .current_dir(directory)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_COMMON_DIR")
+        .env_remove("GIT_INDEX_FILE")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_ALLOW_PROTOCOL", "file:git:http:https:ssh")
+        .args(args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    command
+}
+
+fn git(directory: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    git_output(&mut command(directory, args))
+}
+
+fn git_output(command: &mut Command) -> Result<Vec<u8>, String> {
+    let output = command.output().map_err(|error| {
+        if error.kind() == ErrorKind::NotFound {
+            "Git не найден. Установите Git и добавьте его в PATH.".to_owned()
+        } else {
+            format!("Не удалось запустить Git. {error}")
+        }
+    })?;
+    if output.status.success() {
+        return Ok(output.stdout);
+    }
+    let diagnostic = String::from_utf8_lossy(&output.stderr);
+    Err(format!("Git завершился с ошибкой. {}", diagnostic.trim()))
+}

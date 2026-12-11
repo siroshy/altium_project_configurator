@@ -1,0 +1,184 @@
+use crate::{
+    catalog::{Catalog, ModulePreview, ModuleVersion},
+    git, project,
+};
+use serde_json::json;
+use std::{fs, path::Path, process::Command};
+
+fn git_fixture(repository: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .current_dir(repository)
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgSign=false",
+            "-c",
+            "tag.gpgSign=false",
+        ])
+        .args(args)
+        .output()
+        .expect("Git is required for catalog tests");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn module(path: &Path, filename: &str, kind: &str) {
+    fs::create_dir_all(path.join("metadata")).unwrap();
+    git_fixture(path, &["init", "--template=", "-q"]);
+    fs::write(
+        path.join("metadata/module.json"),
+        json!({
+            "name": "Тестовый модуль",
+            "type": kind,
+            "category": "Тест",
+            "document": filename,
+            "image": "metadata/preview.png"
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(
+        path.join("metadata/preview.png"),
+        include_bytes!("../../ui/assets/default-pcb.png"),
+    )
+    .unwrap();
+    fs::write(path.join(filename), "first version").unwrap();
+    git_fixture(path, &["add", "."]);
+    git_fixture(path, &["commit", "-qm", "first version"]);
+    git_fixture(path, &["tag", "-am", "version 1", "v1.0.0"]);
+    fs::write(path.join(filename), "second version").unwrap();
+    git_fixture(path, &["commit", "-qam", "second version"]);
+    git_fixture(path, &["tag", "v2.0.0"]);
+}
+
+fn catalog(path: &Path, repository: &str) -> String {
+    fs::write(
+        path,
+        json!({
+            "schemaVersion": 1,
+            "name": "Тестовый каталог",
+            "repositories": [{"url": repository}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let value = serde_json::to_value(Catalog::from_file(path).unwrap()).unwrap();
+    value["repositories"][0].as_str().unwrap().to_owned()
+}
+
+fn selected(repository: &str, tag_name: &str) -> serde_json::Value {
+    let tags = git::tags(repository).unwrap();
+    assert_eq!(
+        tags.iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>(),
+        ["v2.0.0", "v1.0.0"]
+    );
+    let tag = tags.into_iter().find(|tag| tag.name == tag_name).unwrap();
+    json!({ "repository": repository, "tag": tag })
+}
+
+fn assemble(
+    destination: &Path,
+    name: &str,
+    modules: Vec<serde_json::Value>,
+) -> Result<project::BuildResult, String> {
+    let request = serde_json::from_value(json!({
+        "destination": destination,
+        "name": name,
+        "modules": modules,
+    }))
+    .unwrap();
+    project::build(request)
+}
+
+#[test]
+fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    module(&root.join("first"), "Первый.SchDoc", "schematic");
+    module(&root.join("second"), "Second.SchDoc", "schematic");
+    let first = catalog(&root.join("first.json"), "./first");
+    let second = catalog(&root.join("second.json"), "second");
+    let old = selected(&first, "v1.0.0");
+    let current = selected(&second, "v2.0.0");
+    let version: ModuleVersion = serde_json::from_value(old.clone()).unwrap();
+    let preview = serde_json::to_value(ModulePreview::load(&version).unwrap()).unwrap();
+    assert_eq!(preview["metadata"]["document"], "Первый.SchDoc");
+    assert!(preview["image"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+
+    assemble(root, "Контроллер", vec![old, current]).unwrap();
+    let project = root.join("Контроллер");
+    assert_eq!(
+        fs::read(project.join("Первый.SchDoc")).unwrap(),
+        b"first version"
+    );
+    assert_eq!(
+        fs::read(project.join("Second.SchDoc")).unwrap(),
+        b"second version"
+    );
+    assert_eq!(
+        fs::read(project.join("default.PcbDoc")).unwrap(),
+        include_bytes!("../../default.PcbDoc")
+    );
+    let contents = fs::read_to_string(project.join("Контроллер.PrjPcb")).unwrap();
+    for filename in ["Первый.SchDoc", "Second.SchDoc", "default.PcbDoc"] {
+        assert!(contents.contains(&format!("DocumentPath={filename}\r\n")));
+    }
+    assert_eq!(fs::read_dir(&project).unwrap().count(), 4);
+}
+
+#[test]
+fn accepts_one_catalog_pcb_and_rejects_two() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let first = root.join("first");
+    let second = root.join("second");
+    module(&first, "First.PcbDoc", "pcb");
+    module(&second, "Second.PcbDoc", "pcb");
+    let first = selected(first.to_str().unwrap(), "v1.0.0");
+    let second = selected(second.to_str().unwrap(), "v2.0.0");
+
+    assert!(assemble(root, "Two", vec![first.clone(), second])
+        .err()
+        .unwrap()
+        .contains("одну плату"));
+    assert!(!root.join("Two").exists());
+    assemble(root, "One", vec![first]).unwrap();
+    assert!(root.join("One/First.PcbDoc").is_file());
+    assert!(!root.join("One/default.PcbDoc").exists());
+}
+
+#[test]
+fn preserves_existing_project_and_rejects_a_moved_tag() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let repository = root.join("module");
+    module(&repository, "Module.SchDoc", "schematic");
+    let old = selected(repository.to_str().unwrap(), "v1.0.0");
+    git_fixture(&repository, &["tag", "-f", "v1.0.0"]);
+    assert!(assemble(root, "New", vec![old])
+        .err()
+        .unwrap()
+        .contains("Тег «v1.0.0» изменился"));
+    assert!(!root.join("New").exists());
+
+    let existing = root.join("Existing");
+    fs::create_dir(&existing).unwrap();
+    fs::write(existing.join("Existing.PrjPcb"), "existing project").unwrap();
+    assert!(assemble(root, "Existing", vec![])
+        .err()
+        .unwrap()
+        .contains("уже существует"));
+    assert_eq!(
+        fs::read(existing.join("Existing.PrjPcb")).unwrap(),
+        b"existing project"
+    );
+}
