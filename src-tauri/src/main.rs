@@ -49,6 +49,11 @@ fn default_board_tag() -> &'static str {
 }
 
 #[tauri::command]
+fn project_fields() -> Vec<project::ProjectFieldGroup> {
+    project::fields()
+}
+
+#[tauri::command]
 async fn list_tags(repository: String) -> Result<Vec<git::Tag>, String> {
     background(move || git::tags(&repository)).await
 }
@@ -80,6 +85,7 @@ fn main() {
             read_catalog,
             standard_catalog,
             default_board_tag,
+            project_fields,
             list_tags,
             load_module,
             build_project,

@@ -182,3 +182,49 @@ fn preserves_existing_project_and_rejects_a_moved_tag() {
         b"existing project"
     );
 }
+
+#[test]
+fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let request = serde_json::from_value(json!({
+        "destination": root,
+        "name": "Контроллер",
+        "modules": [],
+        "parameters": {
+            "p_Name": "Другое имя",
+            "p_Revision": "B",
+            "s_Developer": "Иванов И. И.",
+            "s_PCB_Thickness": "1.6",
+            "t_TemplateVersion": "9.0"
+        }
+    }))
+    .unwrap();
+    project::build(request).unwrap();
+    let contents = fs::read_to_string(root.join("Контроллер/Контроллер.PrjPcb")).unwrap();
+    assert!(contents.contains("[Parameter1]\r\nName=p_Name\r\nValue=Контроллер\r\n"));
+    assert!(contents.contains("[Parameter2]\r\nName=p_Revision\r\nValue=B\r\n"));
+    assert!(contents.contains("[Parameter3]\r\nName=p_Version\r\nValue=1\r\n"));
+    assert!(contents.contains("[Parameter4]\r\nName=s_Developer\r\nValue=Иванов И. И.\r\n"));
+    assert!(contents.contains("Name=s_Inspector\r\nValue=\r\n"));
+    assert!(contents.contains("Name=s_PCB_Thickness\r\nValue=1.6\r\n"));
+    assert!(contents.contains("Name=s_PCB_FoilThickness\r\nValue=\r\n"));
+    assert!(contents.contains("Name=s_NameAssembly1\r\nValue==s_Name1\r\n"));
+    assert!(contents.contains("[Parameter27]\r\nName=t_TemplateVersion\r\nValue=2.1\r\n"));
+    assert_eq!(contents.matches("[Parameter").count(), 27);
+}
+
+#[test]
+fn rejects_multiline_project_parameter_before_creating_output() {
+    let workspace = tempfile::tempdir().unwrap();
+    let request = serde_json::from_value(json!({
+        "destination": workspace.path(),
+        "name": "Controller",
+        "modules": [],
+        "parameters": { "s_Inspector": "Иванов\r\n[Document2]" }
+    }))
+    .unwrap();
+    let error = project::build(request).err().unwrap();
+    assert!(error.contains("Проверивший проект"));
+    assert_eq!(fs::read_dir(workspace.path()).unwrap().count(), 0);
+}

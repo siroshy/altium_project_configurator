@@ -1,7 +1,7 @@
 use crate::catalog::{ModuleType, ModuleVersion};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     fmt::Write,
     fs::{self, File, OpenOptions},
     io::{self, ErrorKind},
@@ -11,11 +11,37 @@ use std::{
 const DEFAULT_BOARD: &[u8] = include_bytes!("../../default.PcbDoc");
 const DEFAULT_BOARD_NAME: &str = "default.PcbDoc";
 
+#[derive(Deserialize, Serialize)]
+pub struct ProjectFieldGroup {
+    label: String,
+    #[serde(default)]
+    primary: bool,
+    fields: Vec<ProjectField>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectField {
+    key: String,
+    label: String,
+    default_value: Option<String>,
+    example: Option<String>,
+    #[serde(default)]
+    read_only: bool,
+}
+
+pub fn fields() -> Vec<ProjectFieldGroup> {
+    serde_json::from_str(include_str!("project-fields.json"))
+        .expect("bundled project fields must match the schema")
+}
+
 #[derive(Deserialize)]
 pub struct BuildRequest {
     name: String,
     destination: PathBuf,
     modules: Vec<ModuleVersion>,
+    #[serde(default)]
+    parameters: HashMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -30,6 +56,7 @@ pub fn build(request: BuildRequest) -> Result<BuildResult, String> {
     if !valid_file_name(name) || !valid_file_name(&project_name) {
         return Err("Введите имя проекта, допустимое для файла в Windows и Linux.".into());
     }
+    let parameters = project_parameters(name, &request.parameters)?;
     if !request.destination.is_absolute() || !request.destination.is_dir() {
         return Err("Выберите существующую папку для сохранения.".into());
     }
@@ -91,7 +118,7 @@ pub fn build(request: BuildRequest) -> Result<BuildResult, String> {
         write(stage.path(), DEFAULT_BOARD_NAME, DEFAULT_BOARD)?;
         document_names.push(DEFAULT_BOARD_NAME.into());
     }
-    let content = project_contents(&document_names);
+    let content = project_contents(&document_names, &parameters);
     write(stage.path(), &project_name, content.as_bytes())?;
     document_names.push(project_name.clone());
     publish(stage.path(), &target, &document_names)?;
@@ -100,12 +127,50 @@ pub fn build(request: BuildRequest) -> Result<BuildResult, String> {
     })
 }
 
-fn project_contents(documents: &[String]) -> String {
+fn project_parameters(
+    project_name: &str,
+    values: &HashMap<String, String>,
+) -> Result<Vec<(String, String)>, String> {
+    fields()
+        .into_iter()
+        .flat_map(|group| group.fields)
+        .map(|field| {
+            let default = field.default_value.as_deref().unwrap_or_default();
+            let value = if field.key == "p_Name" {
+                project_name
+            } else if field.read_only {
+                default
+            } else {
+                values
+                    .get(&field.key)
+                    .map_or(default, String::as_str)
+                    .trim()
+            };
+            if value.chars().any(char::is_control) || value.contains(['\u{2028}', '\u{2029}']) {
+                return Err(format!(
+                    "Поле «{}» должно содержать одну строку текста.",
+                    field.label
+                ));
+            }
+            Ok((field.key, value.to_owned()))
+        })
+        .collect()
+}
+
+fn project_contents(documents: &[String], parameters: &[(String, String)]) -> String {
     let mut output = String::from("\u{feff}[Design]\r\nVersion=1.0\r\nHierarchyMode=0\r\n");
     for (index, document) in documents.iter().enumerate() {
         write!(
             output,
             "\r\n[Document{}]\r\nDocumentPath={document}\r\nAnnotationEnabled=1\r\n",
+            index + 1
+        )
+        .expect("writing to a String cannot fail");
+    }
+    for (index, (name, value)) in parameters.iter().enumerate() {
+        write!(
+            output,
+            "\r\n[Parameter{}]\r\nName={name}\r\nValue={value}\r\n",
             index + 1
         )
         .expect("writing to a String cannot fail");

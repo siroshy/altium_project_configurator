@@ -1,0 +1,61 @@
+[
+  {
+    "label": "Проект",
+    "primary": true,
+    "fields": [
+      {"key": "p_Name", "label": "Название проекта", "example": "Project"},
+      {"key": "p_Revision", "label": "Ревизия", "defaultValue": "A"},
+      {"key": "p_Version", "label": "Версия", "defaultValue": "1"}
+    ]
+  },
+  {
+    "label": "Ответственные",
+    "primary": true,
+    "fields": [
+      {"key": "s_Developer", "label": "Разработчик"},
+      {"key": "s_Inspector", "label": "Проверивший проект"},
+      {"key": "s_ControlTech", "label": "Технический контролёр"},
+      {"key": "s_ControlNorm", "label": "Нормоконтролёр"},
+      {"key": "s_Approver", "label": "Утвердивший"}
+    ]
+  },
+  {
+    "label": "Обозначения и описание",
+    "fields": [
+      {"key": "p_Code", "label": "Децимальный номер проекта в сборе", "example": "СБНВ.******.***"},
+      {"key": "p_CodePCB", "label": "Децимальный номер печатной платы", "example": "СБНВ.758727.***"},
+      {"key": "s_Name1", "label": "Описание проекта, строка 1"},
+      {"key": "s_Name2", "label": "Описание проекта, строка 2"},
+      {"key": "s_DateDeveloped", "label": "Дата разработки", "example": "05.25"},
+      {"key": "s_HelpNumber", "label": "Вспомогательный номер"}
+    ]
+  },
+  {
+    "label": "Сборочный чертёж и чертёж платы",
+    "fields": [
+      {"key": "s_NameAssembly1", "label": "Название на сборочном чертеже, строка 1", "defaultValue": "=s_Name1"},
+      {"key": "s_NameAssembly2", "label": "Название на сборочном чертеже, строка 2", "defaultValue": "=s_Name2"},
+      {"key": "s_NamePCB1", "label": "Название на чертеже платы, строка 1", "defaultValue": "=s_Name1"},
+      {"key": "s_NamePCB2", "label": "Название на чертеже платы, строка 2", "defaultValue": "=s_Name2"}
+    ]
+  },
+  {
+    "label": "Печатная плата",
+    "fields": [
+      {"key": "s_Material1", "label": "Материал платы", "example": "Стеклотекстолит"},
+      {"key": "s_Material2", "label": "Обозначение материала", "example": "FR-4"},
+      {"key": "s_PCB_Thickness", "label": "Толщина платы", "example": "1.5"},
+      {"key": "s_PCB_FoilThickness", "label": "Толщина фольги", "example": "18"},
+      {"key": "s_PCB_ColorMask", "label": "Цвет паяльной маски", "example": "зелёный"},
+      {"key": "s_PCB_ColorText", "label": "Цвет шелкографии", "example": "белый"},
+      {"key": "s_WeightAll", "label": "Вес платы в сборе"},
+      {"key": "s_WeightPCB", "label": "Вес печатной платы"}
+    ]
+  },
+  {
+    "label": "Шаблон",
+    "fields": [
+      {"key": "t_TemplateVersion", "label": "Версия шаблона проекта", "defaultValue": "2.1", "readOnly": true}
+    ]
+  }
+]
