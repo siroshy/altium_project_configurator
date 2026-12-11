@@ -25,51 +25,22 @@
     </div>
   </nav>
 
-  <main class="shell">
-    <section id="home" role="tabpanel" aria-labelledby="tab-home">
+  <main class="workspace" id="workspace">
+    <section class="shell" id="home" role="tabpanel" aria-labelledby="tab-home">
       <div class="hero">
-        <div class="hero-copy">
-          <h1>Конструктор проектов <span>Altium</span></h1>
-          <p>Подключите каталоги, выберите версии схемных листов и шаблон платы. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
-          <button type="button" class="primary" data-go="project">Настроить проект <span aria-hidden="true">→</span></button>
-        </div>
+        <p>Подключите каталоги, выберите версии схемных листов и шаблон платы. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
         <figure class="board-feature">
           <img src="assets/default-pcb.png" alt="Предпросмотр стандартной двухслойной платы">
           <figcaption><span>Стандартная плата</span><code data-default-tag>0.0.1</code></figcaption>
         </figure>
       </div>
-      <div class="home-workflow">
-        <button class="workflow-card" data-go="project">
-          <strong>Параметры проекта</strong>
-          <span id="home-project">Укажите имя проекта</span>
-          <span class="arrow" aria-hidden="true">↗</span>
-        </button>
-        <button class="workflow-card" data-go="catalog">
-          <strong>Сборка из каталога</strong>
-          <span id="home-catalog">Подключите каталог JSON</span>
-          <span class="arrow" aria-hidden="true">↗</span>
-        </button>
-        <button class="workflow-card" data-go="save">
-          <strong>Параметры сохранения</strong>
-          <span id="home-save">Выберите папку проекта</span>
-          <span class="arrow" aria-hidden="true">↗</span>
-        </button>
-      </div>
     </section>
 
-    <section id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
+    <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
       <form id="project-form">
-        <div class="page-heading parameter-heading">
-          <div>
-            <h1>Параметры проекта</h1>
-            <p>Имя будет использовано для папки и файла проекта.</p>
-          </div>
-          <div class="parameter-actions">
-            <button type="button" class="secondary" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Дополнительные поля</button>
-            <button type="submit" class="primary">К выбору модулей <span aria-hidden="true">→</span></button>
-          </div>
+        <div class="parameter-toolbar">
+          <button type="button" class="secondary" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Дополнительные поля</button>
         </div>
-        <div id="project-fields-status" class="message" role="status" hidden></div>
         <div class="panel project-parameters" hidden>
           <table class="parameter-table" aria-label="Шаблонные поля проекта">
             <thead>
@@ -83,21 +54,16 @@
       </form>
     </section>
 
-    <section id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
-      <div class="page-heading catalog-heading">
-        <div>
-          <h1>Сборка из каталога</h1>
-          <p>Выберите тег в карточке модуля и добавьте его в проект.</p>
-        </div>
-        <button class="primary" id="pick-catalog">Подключить JSON</button>
-      </div>
-      <div id="catalog-message" class="message" role="status" hidden></div>
+    <section class="shell" id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
       <div class="catalog-layout">
         <div class="catalog-main">
           <div class="panel source-panel">
             <div class="source-heading">
               <h2>Подключённые каталоги</h2>
-              <button class="text-button" id="standard-catalog">Репозиторий платы</button>
+              <div class="source-actions">
+                <button class="text-button" id="standard-catalog">Репозиторий платы</button>
+                <button class="secondary" id="pick-catalog">Подключить JSON</button>
+              </div>
             </div>
             <div id="catalogs" class="catalogs"></div>
           </div>
@@ -114,16 +80,11 @@
         <aside class="panel selection">
           <h2>Состав проекта</h2>
           <div id="selection" class="selection-list"></div>
-          <button type="button" class="secondary selection-next" data-go="save">К сохранению <span aria-hidden="true">→</span></button>
         </aside>
       </div>
     </section>
 
-    <section id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
-      <div class="page-heading">
-        <h1>Параметры сохранения проекта</h1>
-        <p>Конструктор создаст папку проекта внутри выбранной папки.</p>
-      </div>
+    <section class="shell" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
       <div class="save-layout">
         <div class="panel form-panel">
           <label for="destination">Родительская папка</label>
@@ -132,10 +93,6 @@
             <button type="button" class="secondary" id="pick-destination">Выбрать</button>
           </div>
           <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
-          <div id="save-message" class="message" role="status" hidden></div>
-          <div class="page-actions">
-            <button type="button" class="primary" id="build-project">Собрать проект</button>
-          </div>
         </div>
         <aside class="panel selection">
           <h2>Файлы проекта</h2>
@@ -144,5 +101,16 @@
       </div>
     </section>
   </main>
+
+  <footer class="stage-bar">
+    <div class="shell stage-bar-inner">
+      <p class="stage-status" id="stage-status" role="status" aria-atomic="true"></p>
+      <nav class="stage-actions" aria-label="Этапы проекта">
+        <button type="button" class="secondary" id="step-back" hidden>← Назад</button>
+        <button type="button" class="primary" id="step-next">К параметрам проекта →</button>
+        <button type="button" class="primary" id="build-project" hidden>Собрать проект</button>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>
