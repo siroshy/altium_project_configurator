@@ -67,15 +67,29 @@
             </div>
             <div id="catalogs" class="catalogs"></div>
           </div>
-          <div class="module-toolbar" id="module-toolbar" hidden>
+          <div class="module-toolbar">
+            <div class="module-tabs" role="tablist" aria-label="Тип модуля">
+              <button type="button" class="secondary" id="module-tab-pcb" role="tab" aria-controls="catalog-pcb" data-module-tab="pcb">
+                Платы <span id="count-pcb" class="module-count" hidden></span>
+              </button>
+              <button type="button" class="secondary" id="module-tab-schematic" role="tab" aria-controls="catalog-schematic" data-module-tab="schematic">
+                Схемные листы <span id="count-schematic" class="module-count" hidden></span>
+              </button>
+            </div>
             <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
-            <select id="module-kind" aria-label="Тип модуля">
-              <option value="">Все типы</option>
-              <option value="schematic">Схемные листы</option>
-              <option value="pcb">Платы</option>
-            </select>
           </div>
-          <div id="modules" class="module-grid"></div>
+          <section id="catalog-pcb" role="tabpanel" aria-labelledby="module-tab-pcb">
+            <div id="modules-pcb" class="module-grid"></div>
+            <p class="catalog-empty muted" id="empty-pcb" hidden></p>
+          </section>
+          <section id="catalog-schematic" role="tabpanel" aria-labelledby="module-tab-schematic" hidden>
+            <div id="modules-schematic" class="module-grid"></div>
+            <p class="catalog-empty muted" id="empty-schematic" hidden></p>
+          </section>
+          <section id="catalog-unclassified" class="catalog-unclassified" hidden>
+            <h2>Состояние репозиториев</h2>
+            <div id="modules-unclassified" class="module-grid"></div>
+          </section>
         </div>
         <aside class="panel selection">
           <h2>Состав проекта</h2>

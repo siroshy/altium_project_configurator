@@ -2,6 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-tab]")];
+const moduleTabs = [...document.querySelectorAll("[data-module-tab]")];
 const catalogs = new Map();
 const repositories = new Map();
 const initialLoads = [];
@@ -38,13 +39,7 @@ function button(text, className, action) {
 function showTab(id, focus = false) {
   if (activeTab !== id) $("workspace").scrollTop = 0;
   activeTab = id;
-  for (const tab of tabs) {
-    const active = tab.dataset.tab === id;
-    tab.setAttribute("aria-selected", String(active));
-    tab.tabIndex = active ? 0 : -1;
-    $(tab.dataset.tab).hidden = !active;
-    if (active && focus) tab.focus();
-  }
+  activateTabs(tabs, $(`tab-${id}`), focus);
   $("step-back").hidden = id === "home";
   $("step-next").hidden = id === "save";
   $("step-next").textContent = nextLabels[id] ?? "";
@@ -52,18 +47,32 @@ function showTab(id, focus = false) {
   renderStatus();
 }
 
-for (const tab of tabs) {
-  tab.addEventListener("click", () => showTab(tab.dataset.tab));
-  tab.addEventListener("keydown", (event) => {
-    const index = tabs.indexOf(tab);
-    const previous = (index + tabs.length - 1) % tabs.length;
-    const next = (index + 1) % tabs.length;
-    const targets = { ArrowLeft: previous, ArrowRight: next, Home: 0, End: tabs.length - 1 };
-    if (!Object.hasOwn(targets, event.key)) return;
-    event.preventDefault();
-    showTab(tabs[targets[event.key]].dataset.tab, true);
-  });
+function activateTabs(list, selectedTab, focus) {
+  for (const tab of list) {
+    const active = tab === selectedTab;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !active;
+    if (active && focus) tab.focus();
+  }
 }
+
+function bindTabs(list, activate) {
+  for (const [index, tab] of list.entries()) {
+    tab.addEventListener("click", () => activate(tab, false));
+    tab.addEventListener("keydown", (event) => {
+      const previous = (index + list.length - 1) % list.length;
+      const next = (index + 1) % list.length;
+      const targets = { ArrowLeft: previous, ArrowRight: next, Home: 0, End: list.length - 1 };
+      if (!Object.hasOwn(targets, event.key)) return;
+      event.preventDefault();
+      activate(list[targets[event.key]], true);
+    });
+  }
+}
+
+bindTabs(tabs, (tab, focus) => showTab(tab.dataset.tab, focus));
+bindTabs(moduleTabs, (tab, focus) => activateTabs(moduleTabs, tab, focus));
 
 function moveStage(offset) {
   if (offset > 0 && activeTab === "project" && !projectName()) {
@@ -108,8 +117,11 @@ function stageContext() {
         `Схемных листов выбрано: ${selected.length - Number(Boolean(board))}`,
         `Плата: ${board?.preview.metadata.name ?? "стандартная"}`,
       ];
-      const pending = [...repositories.values()].filter((repo) => repo.status === "loading").length;
+      const entries = [...repositories.values()];
+      const pending = entries.filter((repo) => repo.status === "loading").length;
+      const errors = entries.filter((repo) => repo.status === "error").length;
       if (pending) parts.push(`Загружается: ${pending}`);
+      if (errors) parts.push(`Ошибок загрузки: ${errors}`);
       return parts.join(" · ");
     }
     case "save":
@@ -136,7 +148,7 @@ function renderCatalogs() {
     row.append(name, remove);
     list.append(row);
   }
-  $("module-toolbar").hidden = !repositories.size;
+  filterModules();
 }
 
 function addCatalog(catalog) {
@@ -146,10 +158,9 @@ function addCatalog(catalog) {
     if (repositories.has(address)) continue;
     const repo = {
       address, card: element("article", "panel module"), tags: [], status: "loading",
-      version: null, preview: null, selected: false, revision: 0,
+      version: null, preview: null, kind: null, selected: false, revision: 0,
     };
     repositories.set(address, repo);
-    $("modules").append(repo.card);
     renderModule(repo);
     initialLoads.push(repo);
   }
@@ -205,6 +216,7 @@ async function refreshTags(repo) {
     }
     await changeVersion(repo, repo.tags[0]);
   } catch (error) {
+    if (repositories.get(repo.address) !== repo) return;
     repo.status = "error";
     repo.error = String(error);
     renderModule(repo);
@@ -241,8 +253,11 @@ async function changeVersion(repo, tag) {
 function renderModule(repo) {
   const { card, preview } = repo;
   const metadata = preview?.metadata;
-  const focusTag = card.contains(document.activeElement) && document.activeElement.tagName === "SELECT";
+  const focusedControl = card.contains(document.activeElement) ? document.activeElement.dataset.control : null;
   const fallbackName = repo.address.replace(/\.git\/?$/, "").split(/[/:\\]/).filter(Boolean).at(-1);
+  repo.kind = metadata?.type ?? repo.kind;
+  const grid = $(`modules-${repo.kind ?? "unclassified"}`);
+  if (card.parentElement !== grid) grid.append(card);
   card.replaceChildren();
   const image = element("div", "module-image");
   if (preview?.image) {
@@ -253,28 +268,25 @@ function renderModule(repo) {
     screenshot.onerror = () => image.replaceChildren(element("span", "muted", "Предпросмотр недоступен"));
     image.append(screenshot);
   } else {
-    const placeholder = metadata ? "Без предпросмотра" : repo.status === "loading" ? "Загрузка…" : "Предпросмотр недоступен";
-    image.append(element("span", "muted", placeholder));
+    const placeholder = repo.status === "loading" ? "Загрузка…" : "Предпросмотр недоступен";
+    const caption = element("span", "muted", placeholder);
+    if (preview?.imageError) caption.title = preview.imageError;
+    image.append(caption);
   }
   const body = element("div", "module-body");
   const title = element("h3", "", metadata?.name || fallbackName || repo.address);
-  title.title = repo.address;
+  title.title = `${title.textContent}\n${repo.address}`;
   body.append(title);
-  if (metadata) {
-    const type = metadata.type === "pcb" ? "Плата" : "Схемный лист";
-    const details = [type, metadata.category, metadata.subcategory].filter(Boolean).join(" / ");
-    body.append(element("p", "module-details", details));
-  }
-
-  if (repo.error) body.append(element("p", "module-error", repo.error));
-  if (preview?.imageError) {
-    const warning = element("p", "module-details", preview.imageError);
-    body.append(warning);
-  }
+  const details = repo.error || [metadata?.category, metadata?.subcategory].filter(Boolean).join(" / ");
+  const description = element("p", "module-details", details);
+  if (details) description.title = details;
+  if (repo.error) description.classList.add("module-error");
+  body.append(description);
 
   const actions = element("div", "module-actions");
   if (repo.tags.length) {
     const select = element("select");
+    select.dataset.control = "tag";
     select.setAttribute("aria-label", `Тег модуля «${title.textContent}»`);
     for (const tag of repo.tags) {
       const option = element("option", "", tag.name);
@@ -290,19 +302,24 @@ function renderModule(repo) {
   }
 
   if (repo.status === "ready") {
-    const toggle = button(repo.selected ? "Убрать" : "Добавить", "secondary", () => toggleModule(repo));
+    const action = repo.kind === "pcb" ? "Выбрать" : "Добавить";
+    const toggle = button(repo.selected ? "Убрать" : action, "secondary", () => toggleModule(repo));
+    toggle.dataset.control = "select";
     toggle.setAttribute("aria-pressed", String(repo.selected));
     const refresh = button("↻", "icon-button", () => void refreshTags(repo));
+    refresh.dataset.control = "refresh";
     refresh.title = "Обновить список тегов";
     refresh.setAttribute("aria-label", refresh.title);
     actions.append(toggle, refresh);
   } else if (repo.status === "error") {
-    actions.append(button("Обновить", "text-button", () => void refreshTags(repo)));
+    const refresh = button("Обновить", "text-button", () => void refreshTags(repo));
+    refresh.dataset.control = "refresh";
+    actions.append(refresh);
   }
   body.append(actions);
   card.append(image, body);
   card.classList.toggle("selected", repo.selected);
-  if (focusTag) actions.querySelector("select")?.focus();
+  if (focusedControl) actions.querySelector(`[data-control="${focusedControl}"]`)?.focus({ preventScroll: true });
   filterModules();
   if (activeTab === "catalog") renderStatus();
 }
@@ -325,13 +342,30 @@ function toggleModule(repo) {
 
 function filterModules() {
   const query = $("module-search").value.trim().toLocaleLowerCase();
-  const kind = $("module-kind").value;
+  const counts = { pcb: 0, schematic: 0 };
+  const visible = { pcb: 0, schematic: 0, unclassified: 0 };
+  let loadingUnclassified = false;
   for (const repo of repositories.values()) {
     const metadata = repo.preview?.metadata;
+    const kind = repo.kind ?? "unclassified";
     const haystack = [
       repo.address, metadata?.name, metadata?.category, metadata?.subcategory, metadata?.document,
     ].filter(Boolean).join(" ").toLocaleLowerCase();
-    repo.card.hidden = !haystack.includes(query) || Boolean(kind && metadata && metadata.type !== kind);
+    repo.card.hidden = !haystack.includes(query);
+    if (repo.kind) counts[kind] += 1;
+    else if (repo.status === "loading") loadingUnclassified = true;
+    if (!repo.card.hidden) visible[kind] += 1;
+  }
+  $("module-search").disabled = !repositories.size;
+  $("catalog-unclassified").hidden = !visible.unclassified;
+  for (const kind of Object.keys(counts)) {
+    const count = $(`count-${kind}`);
+    const empty = $(`empty-${kind}`);
+    count.textContent = counts[kind];
+    count.hidden = !counts[kind];
+    empty.hidden = Boolean(visible[kind] || loadingUnclassified || !catalogs.size);
+    empty.textContent = query ? "По этому запросу ничего не найдено."
+      : kind === "pcb" ? "В подключённых каталогах нет плат." : "В подключённых каталогах нет схемных листов.";
   }
 }
 
@@ -441,6 +475,7 @@ $("pick-catalog").addEventListener("click", async () => {
 
 $("standard-catalog").addEventListener("click", async () => {
   setStatus("catalog");
+  activateTabs(moduleTabs, $("module-tab-pcb"), false);
   try {
     addCatalog(await invoke("standard_catalog"));
   } catch (error) {
@@ -502,8 +537,8 @@ $("toggle-parameters").addEventListener("click", (event) => {
   event.currentTarget.setAttribute("aria-expanded", String(!extra.hidden));
 });
 $("module-search").addEventListener("input", filterModules);
-$("module-kind").addEventListener("change", filterModules);
 showTab("home");
+activateTabs(moduleTabs, $("module-tab-pcb"), false);
 renderCatalogs();
 renderSummary();
 if (window.__TAURI__) {
