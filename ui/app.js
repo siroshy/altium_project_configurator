@@ -274,7 +274,7 @@ function selectedModules() {
 }
 
 function renderSummary() {
-  const name = $("project-name").value.trim();
+  const name = projectName();
   const selected = selectedModules();
   const board = selected.some((repo) => repo.preview.metadata.type === "pcb");
   const list = $("selection");
@@ -300,6 +300,49 @@ function renderSummary() {
   const separator = destination.includes("\\") ? "\\" : "/";
   const suffix = destination.endsWith(separator) ? "" : separator;
   $("destination-preview").textContent = destination && name ? `${destination}${suffix}${name}` : "—";
+}
+
+function projectName() {
+  return $("project-name")?.value.trim() || "";
+}
+
+function renderProjectFields(groups) {
+  for (const group of groups) {
+    const body = $(group.primary ? "primary-parameters" : "extra-parameters");
+    const heading = element("tr", "parameter-group");
+    const name = element("th", "", group.label);
+    name.colSpan = 3;
+    heading.append(name);
+    body.append(heading);
+    for (const field of group.fields) {
+      const row = element("tr", "parameter-row");
+      const title = element("th");
+      title.scope = "row";
+      const label = element("label", "", field.label);
+      const key = element("td", "parameter-key");
+      const value = element("td");
+      const input = element("input");
+      input.type = "text";
+      input.name = field.key;
+      input.id = field.key === "p_Name" ? "project-name" : `field-${field.key}`;
+      input.value = field.defaultValue ?? "";
+      input.placeholder = field.example ?? "";
+      input.autocomplete = "off";
+      input.readOnly = field.readOnly;
+      if (field.key === "p_Name") {
+        input.maxLength = 248;
+        input.required = true;
+      }
+      label.htmlFor = input.id;
+      title.append(label);
+      key.append(element("code", "", field.key));
+      value.append(input);
+      row.append(title, key, value);
+      body.append(row);
+    }
+  }
+  document.querySelector(".project-parameters").hidden = false;
+  renderSummary();
 }
 
 function addLine(target, name, detail, remove) {
@@ -355,18 +398,21 @@ $("pick-destination").addEventListener("click", async () => {
 });
 
 $("build-project").addEventListener("click", async (event) => {
-  const name = $("project-name").value.trim();
+  const name = projectName();
   if (!name || !destination) {
     const detail = name ? "Выберите папку сохранения." : "Укажите имя на вкладке «Параметры проекта».";
     message("save-message", detail, "error");
     return;
   }
   const modules = selectedModules().map((repo) => ({ repository: repo.address, tag: repo.version }));
+  const formValues = new FormData($("project-form"));
+  formValues.delete("p_Name");
+  const parameters = Object.fromEntries(formValues);
   const buildButton = event.currentTarget;
   buildButton.disabled = true;
   message("save-message", "Сборка проекта…");
   try {
-    const result = await invoke("build_project", { request: { name, destination, modules } });
+    const result = await invoke("build_project", { request: { name, destination, modules, parameters } });
     message("save-message", `Проект собран\n${result.projectFile}`, "success");
   } catch (error) {
     message("save-message", String(error), "error");
@@ -375,13 +421,26 @@ $("build-project").addEventListener("click", async (event) => {
   }
 });
 
-$("project-name").addEventListener("input", renderSummary);
+$("project-form").addEventListener("input", (event) => {
+  if (event.target.id === "project-name") renderSummary();
+});
+$("project-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (projectName()) showTab("catalog", true);
+});
+$("toggle-parameters").addEventListener("click", (event) => {
+  const extra = $("extra-parameters");
+  extra.hidden = !extra.hidden;
+  event.currentTarget.setAttribute("aria-expanded", String(!extra.hidden));
+});
 $("module-search").addEventListener("input", filterModules);
 $("module-kind").addEventListener("change", filterModules);
 showTab("home");
 renderCatalogs();
 renderSummary();
 if (window.__TAURI__) {
+  invoke("project_fields").then(renderProjectFields)
+    .catch((error) => message("project-fields-status", String(error), "error"));
   invoke("default_board_tag").then((tag) => {
     defaultTag = tag;
     document.querySelector("[data-default-tag]").textContent = tag;

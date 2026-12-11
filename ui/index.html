@@ -58,19 +58,29 @@
     </section>
 
     <section id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
-      <div class="page-heading">
-        <h1>Параметры проекта</h1>
-        <p>Имя будет использовано для папки и файла проекта.</p>
-      </div>
-      <div class="panel form-panel">
-        <label for="project-name">Имя проекта</label>
-        <input id="project-name" type="text" maxlength="248" placeholder="Например, Controller" autocomplete="off">
-        <p class="hint">Файл проекта <code id="filename">… .PrjPcb</code></p>
-        <p class="note">Верхний схемный лист добавляется инженером в Altium Designer.</p>
-      </div>
-      <div class="page-actions">
-        <button type="button" class="primary" data-go="catalog">К выбору модулей <span aria-hidden="true">→</span></button>
-      </div>
+      <form id="project-form">
+        <div class="page-heading parameter-heading">
+          <div>
+            <h1>Параметры проекта</h1>
+            <p>Имя будет использовано для папки и файла проекта.</p>
+          </div>
+          <div class="parameter-actions">
+            <button type="button" class="secondary" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Дополнительные поля</button>
+            <button type="submit" class="primary">К выбору модулей <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <div id="project-fields-status" class="message" role="status" hidden></div>
+        <div class="panel project-parameters" hidden>
+          <table class="parameter-table" aria-label="Шаблонные поля проекта">
+            <thead>
+              <tr><th scope="col">Параметр</th><th scope="col">Ключ Altium</th><th scope="col">Значение</th></tr>
+            </thead>
+            <tbody id="primary-parameters"></tbody>
+            <tbody id="extra-parameters" hidden></tbody>
+          </table>
+          <p class="hint parameter-filename">Файл проекта <code id="filename">… .PrjPcb</code></p>
+        </div>
+      </form>
     </section>
 
     <section id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
