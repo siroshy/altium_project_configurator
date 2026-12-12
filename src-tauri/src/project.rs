@@ -8,9 +8,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const DEFAULT_BOARD: &[u8] = include_bytes!("../../default.PcbDoc");
-const DEFAULT_BOARD_NAME: &str = "default.PcbDoc";
-
 #[derive(Deserialize, Serialize)]
 pub struct ProjectFieldGroup {
     label: String,
@@ -124,8 +121,7 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
     }
 
     if !board_selected {
-        write(stage.path(), DEFAULT_BOARD_NAME, DEFAULT_BOARD)?;
-        document_names.push(DEFAULT_BOARD_NAME.into());
+        return Err("Выберите плату на вкладке «Сборка из каталога» перед сборкой проекта.".into());
     }
     let content = project_contents(&document_names, &parameters);
     write(stage.path(), &project_name, content.as_bytes())?;

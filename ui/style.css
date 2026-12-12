@@ -197,16 +197,6 @@ label { font-weight: 500; }
 .stage-actions button { white-space: nowrap; }
 
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.board-feature { margin-top: .75rem; }
-.board-feature summary { color: var(--accent); cursor: pointer; font-size: .8125rem; }
-.board-feature img {
-  display: block;
-  max-width: 100%;
-  max-height: 300px;
-  margin-top: .5rem;
-  object-fit: contain;
-  border-radius: var(--radius);
-}
 
 .hint, .muted { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .hint { margin-top: 10px; }
@@ -485,7 +475,6 @@ label { font-weight: 500; }
 @media (max-width: 580px) {
   .catalog-layout, .save-layout { grid-template-columns: minmax(0, 1fr); }
   .selection { padding: var(--space) 0 0; border-inline-start: 0; border-top: 1px solid var(--line); }
-  .board-feature img { aspect-ratio: 16 / 10; max-height: 245px; }
   .stage-bar-inner { flex-wrap: wrap; gap: 6px; }
   .stage-status { flex: 1 0 100%; }
   .stage-actions { margin-inline-start: auto; }

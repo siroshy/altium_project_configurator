@@ -37,18 +37,26 @@ function setSettingsBusy(busy) {
 function renderSettingsCatalogs() {
   const list = $("settings-catalog-list");
   list.replaceChildren();
-  if (!settingsCatalogs.size) list.append(element("li", "muted", "Каталоги не подключены."));
-  for (const catalog of settingsCatalogs.values()) {
+  const connected = [standardCatalog, ...settingsCatalogs.values()].filter(Boolean);
+  if (!connected.length) list.append(element("li", "muted", "Каталоги не подключены."));
+  for (const catalog of connected) {
     const row = element("li", "settings-catalog");
     const info = element("div");
     info.append(element("strong", "", catalog.name));
     if (catalog.error) info.append(element("p", "module-error", catalog.error));
-    const remove = button("Удалить", "text-button", () => {
-      settingsCatalogs.delete(catalog.id);
-      renderSettingsCatalogs();
-    });
-    remove.setAttribute("aria-label", `Удалить каталог «${catalog.name}»`);
-    row.append(info, remove);
+    row.append(info);
+    if (catalog === standardCatalog) {
+      if (!catalog.error && !catalog.repositories.length) {
+        info.append(element("p", "hint", "В папке defaults нет репозиториев модулей."));
+      }
+    } else {
+      const remove = button("Удалить", "text-button", () => {
+        settingsCatalogs.delete(catalog.id);
+        renderSettingsCatalogs();
+      });
+      remove.setAttribute("aria-label", `Удалить каталог «${catalog.name}»`);
+      row.append(remove);
+    }
     list.append(row);
   }
 }
@@ -113,6 +121,8 @@ bindTabs(settingsTabs, (tab, focus) => {
 });
 $("open-settings").addEventListener("click", () => {
   settingsCatalogs = new Map(catalogs);
+  // В настройки записываются только подключённые пользователем JSON-каталоги.
+  if (standardCatalog) settingsCatalogs.delete(standardCatalog.id);
   openAppearanceEditor(userSettings);
   $("settings-destination").value = userSettings.projectDirectory ?? "";
   $("settings-cache").checked = userSettings.cacheModules;
@@ -159,7 +169,6 @@ $("settings-pick-catalog").addEventListener("click", () => addSettingsCatalogs(a
   const paths = await invoke("pick_catalogs");
   return paths.map((path) => invoke("read_catalog", { path }));
 }));
-$("settings-standard-catalog").addEventListener("click", () => addSettingsCatalogs(() => [invoke("standard_catalog")]));
 $("clear-module-cache").addEventListener("click", async () => {
   setSettingsBusy(true);
   setSettingsStatus("Очистка кэша…");
@@ -216,7 +225,9 @@ $("settings-form").addEventListener("submit", async (event) => {
 });
 
 async function initializeSettings() {
-  const [settings, fields] = await Promise.allSettled([invoke("load_settings"), invoke("project_fields")]);
+  const [settings, fields] = await Promise.allSettled([
+    invoke("load_settings"), invoke("project_fields"), loadStandardCatalog(),
+  ]);
   let sources = [];
   if (settings.status === "fulfilled") {
     userSettings = settings.value.settings;

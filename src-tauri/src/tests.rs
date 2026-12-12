@@ -2,8 +2,10 @@ use crate::{
     catalog::{CatalogImport, ModulePreview, ModuleVersion},
     git, module_cache, project,
     settings::UserSettings,
+    standard_catalog,
     workspace::WorkspaceSettings,
 };
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
 
@@ -45,11 +47,11 @@ fn module(path: &Path, filename: &str, kind: &str) {
         .to_string(),
     )
     .unwrap();
-    fs::write(
-        path.join("metadata/preview.png"),
-        include_bytes!("../../ui/assets/default-pcb.png"),
-    )
-    .unwrap();
+    // Изображение 1 × 1 для проверки загрузки предпросмотра из тега.
+    let preview = STANDARD
+        .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPQ9gn4DwADNAHHLFqyXgAAAABJRU5ErkJggg==")
+        .unwrap();
+    fs::write(path.join("metadata/preview.png"), preview).unwrap();
     fs::write(path.join(filename), "first version").unwrap();
     git_fixture(path, &["add", "."]);
     git_fixture(path, &["commit", "-qm", "first version"]);
@@ -99,7 +101,7 @@ fn assemble(
 }
 
 #[test]
-fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
+fn assembles_tagged_schematics_and_a_selected_standard_board() {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
     module(&root.join("first"), "Первый.SchDoc", "schematic");
@@ -112,6 +114,14 @@ fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
         &root.join("second.json"),
         root.join("second").to_str().unwrap(),
     );
+    let user_directory = root.join(".altium_pc");
+    let standard_board = user_directory.join("defaults/Платы/standard board");
+    module(&standard_board, "Standard.PcbDoc", "pcb");
+    let standard = serde_json::to_value(standard_catalog::load(&user_directory)).unwrap();
+    let board_address = standard["repositories"][0].as_str().unwrap();
+    assert_eq!(Path::new(board_address), standard_board);
+    let board = selected(board_address, "v1.0.0");
+
     let old = selected(&first, "v1.0.0");
     let current = selected(&second, "v2.0.0");
     let version: ModuleVersion = serde_json::from_value(old.clone()).unwrap();
@@ -122,7 +132,13 @@ fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
         .unwrap()
         .starts_with("data:image/png;base64,"));
 
-    assemble(root, "Контроллер", vec![old, current]).unwrap();
+    let missing_board = assemble(root, "Без платы", vec![old.clone()])
+        .err()
+        .unwrap();
+    assert!(missing_board.contains("Выберите плату"));
+    assert!(!root.join("Без платы").exists());
+
+    assemble(root, "Контроллер", vec![old, current, board]).unwrap();
     let project = root.join("Контроллер");
     assert_eq!(
         fs::read(project.join("Первый.SchDoc")).unwrap(),
@@ -133,14 +149,49 @@ fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
         b"second version"
     );
     assert_eq!(
-        fs::read(project.join("default.PcbDoc")).unwrap(),
-        include_bytes!("../../default.PcbDoc")
+        fs::read(project.join("Standard.PcbDoc")).unwrap(),
+        b"first version"
     );
     let contents = fs::read_to_string(project.join("Контроллер.PrjPcb")).unwrap();
-    for filename in ["Первый.SchDoc", "Second.SchDoc", "default.PcbDoc"] {
+    for filename in ["Первый.SchDoc", "Second.SchDoc", "Standard.PcbDoc"] {
         assert!(contents.contains(&format!("DocumentPath={filename}\r\n")));
     }
     assert_eq!(fs::read_dir(&project).unwrap().count(), 4);
+}
+
+#[test]
+fn scans_standard_modules_without_user_catalogs_or_a_working_tree() {
+    let workspace = tempfile::tempdir().unwrap();
+    let directory = workspace.path();
+    let defaults = directory.join("defaults");
+    let empty = serde_json::to_value(standard_catalog::load(directory)).unwrap();
+    assert_eq!(empty["name"], "Стандартные модули");
+    assert_eq!(empty["repositories"], json!([]));
+    assert!(empty.get("error").is_none());
+    assert!(!defaults.exists());
+    assert!(!directory.join("settings.json").exists());
+
+    let source = directory.join("source");
+    module(&source, "Standard.SchDoc", "schematic");
+    fs::create_dir_all(defaults.join("ordinary folder")).unwrap();
+    let bare = defaults.join("standard.git");
+    git_fixture(
+        directory,
+        &[
+            "clone",
+            "--bare",
+            source.to_str().unwrap(),
+            bare.to_str().unwrap(),
+        ],
+    );
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&source, defaults.join("external link")).unwrap();
+
+    let loaded = serde_json::to_value(standard_catalog::load(directory)).unwrap();
+    assert_eq!(loaded["id"], empty["id"]);
+    assert_eq!(loaded["repositories"], json!([bare]));
+    assert_eq!(git::tags(bare.to_str().unwrap()).unwrap().len(), 2);
+    assert!(!directory.join("settings.json").exists());
 }
 
 #[test]
@@ -195,10 +246,13 @@ fn preserves_existing_project_and_rejects_a_moved_tag() {
 fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
+    let board = root.join("board");
+    module(&board, "Board.PcbDoc", "pcb");
+    let board = selected(board.to_str().unwrap(), "v2.0.0");
     let request = serde_json::from_value(json!({
         "destination": root,
         "name": "Контроллер",
-        "modules": [],
+        "modules": [board],
         "parameters": {
             "p_Name": "Другое имя",
             "p_Revision": "B",
@@ -388,10 +442,25 @@ fn migrates_legacy_catalog_paths_and_keeps_rejected_catalogs_removable() {
         .into_iter()
         .map(|path| path.to_str().unwrap().to_owned())
         .collect();
+    let old_board_url = "https://git.nau-ra.local/oreu/projectbase-electronics/altium-modules/pcb-modules/default-pcb.git";
+    let old_standard_json = format!(
+        "{{\n  \"schemaVersion\": 1,\n  \"name\": \"Стандартная плата\",\n  \"repositories\": [\n    {{\n      \"url\": \"{old_board_url}\"\n    }}\n  ]\n}}"
+    );
+    let old_catalog = CatalogImport::from_contents(old_standard_json).unwrap();
+    let old_copy = directory
+        .join("catalogs")
+        .join(format!("{}.json", old_catalog.catalog.id));
+    fs::create_dir_all(old_copy.parent().unwrap()).unwrap();
+    fs::write(&old_copy, old_catalog.contents).unwrap();
+    settings
+        .catalogs
+        .extend([old_board_url.into(), old_catalog.catalog.id]);
     settings.save(&directory).unwrap();
     let state = serde_json::to_value(WorkspaceSettings::load(&directory).unwrap()).unwrap();
     let imported = state["catalogs"][0]["id"].as_str().unwrap();
     assert_eq!(state["settings"]["catalogs"][0], imported);
+    assert_eq!(state["settings"]["catalogs"].as_array().unwrap().len(), 2);
+    assert!(!old_copy.exists());
     assert!(directory
         .join("catalogs")
         .join(format!("{imported}.json"))
@@ -416,7 +485,7 @@ fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
     let root = workspace.path();
     let repository = root.join("module");
     let cache = root.join(".altium_pc/cache/modules-v1");
-    module(&repository, "Module.SchDoc", "schematic");
+    module(&repository, "Module.PcbDoc", "pcb");
     let address = repository.to_str().unwrap();
     let old = selected(address, "v1.0.0");
     let version = serde_json::from_value(old.clone()).unwrap();
@@ -450,7 +519,7 @@ fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
     ModulePreview::load(&version, Some(&cache)).unwrap();
     assemble("Offline").unwrap();
     assert_eq!(
-        fs::read(root.join("Offline/Module.SchDoc")).unwrap(),
+        fs::read(root.join("Offline/Module.PcbDoc")).unwrap(),
         b"first version"
     );
 

@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-tab]")];
 const moduleTabs = [...document.querySelectorAll("[data-module-tab]")];
 const catalogs = new Map();
+let standardCatalog = null;
 const hiddenCatalogs = new Set();
 const repositories = new Map();
 const tagLoads = [];
@@ -20,8 +21,7 @@ let visibleRepositories = new Set();
 let destination = "";
 let destinationEdited = false;
 const editedProjectFields = new Set();
-const defaultBoardPreview = $("default-board-preview");
-let defaultTag = defaultBoardPreview.dataset.defaultTag;
+const boardRequiredMessage = "Выберите плату на вкладке «Сборка из каталога» перед сборкой проекта.";
 
 function invoke(command, args) {
   const tauri = window.__TAURI__?.core;
@@ -118,11 +118,11 @@ function stageContext() {
     }
     case "catalog": {
       const selected = selectedModules();
-      const board = selected.find((repo) => repo.preview.metadata.type === "pcb");
+      const board = selectedBoard(selected);
       const parts = [
         `Каталогов отображается: ${visibleCatalogCount} из ${catalogs.size}`,
         `Схемных листов выбрано: ${selected.length - Number(Boolean(board))}`,
-        `Плата: ${board?.preview.metadata.name ?? "стандартная"}`,
+        `Плата: ${board?.preview.metadata.name ?? "не выбрана"}`,
       ];
       const entries = [...repositories.values()].filter((repo) => visibleRepositories.has(repo.address));
       const pending = entries.filter((repo) => repo.status === "loading" || repo.refreshing).length;
@@ -133,6 +133,7 @@ function stageContext() {
     }
     case "save":
       if (!name) return "Укажите название на вкладке «Параметры проекта».";
+      if (!selectedBoard()) return boardRequiredMessage;
       if (!destination) return "Выберите папку, в которой будет создан проект.";
       return `Папка проекта: ${$("destination-preview").textContent}`;
     default:
@@ -149,9 +150,10 @@ function renderCatalogs() {
   for (const catalog of catalogs.values()) {
     const row = element("label", "catalog-option");
     const checkbox = element("input");
+    const alwaysConnected = catalog === standardCatalog;
     checkbox.type = "checkbox";
-    checkbox.checked = !catalog.error && !hiddenCatalogs.has(catalog.id);
-    checkbox.disabled = Boolean(catalog.error);
+    checkbox.checked = alwaysConnected || (!catalog.error && !hiddenCatalogs.has(catalog.id));
+    checkbox.disabled = alwaysConnected || Boolean(catalog.error);
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) hiddenCatalogs.delete(catalog.id);
       else hiddenCatalogs.add(catalog.id);
@@ -165,7 +167,9 @@ function renderCatalogs() {
 }
 
 function updateCatalogVisibility() {
-  const visible = [...catalogs.values()].filter((catalog) => !catalog.error && !hiddenCatalogs.has(catalog.id));
+  const visible = [...catalogs.values()].filter((catalog) => {
+    return !catalog.error && (catalog === standardCatalog || !hiddenCatalogs.has(catalog.id));
+  });
   visibleCatalogCount = visible.length;
   visibleRepositories = new Set(visible.flatMap((catalog) => catalog.repositories));
   const count = $("catalog-count");
@@ -175,9 +179,22 @@ function updateCatalogVisibility() {
   if (activeTab === "catalog") renderStatus();
 }
 
-function syncCatalogs(sources) {
+async function loadStandardCatalog() {
+  try {
+    standardCatalog = await invoke("load_standard_catalog");
+  } catch (error) {
+    standardCatalog = { id: "standard-modules", name: "Стандартные модули", repositories: [], error: String(error) };
+  }
+}
+
+function syncCatalogs(sources, refresh = false) {
   catalogs.clear();
-  for (const catalog of sources.values()) catalogs.set(catalog.id, catalog);
+  // Каталог из defaults не входит в настройки пользователя. При обновлении берём
+  // текущий результат сканирования, даже если в карте источников ещё лежит старая версия.
+  if (standardCatalog) catalogs.set(standardCatalog.id, standardCatalog);
+  for (const catalog of sources.values()) {
+    if (catalog.id !== standardCatalog?.id) catalogs.set(catalog.id, catalog);
+  }
   // Настройки каталогов доступны на главной, а версии модулей загружаются в режиме создания.
   if (!activeTab) return;
   for (const id of hiddenCatalogs) {
@@ -192,19 +209,25 @@ function syncCatalogs(sources) {
   }
   renderCatalogs();
   updateCatalogVisibility();
+  const updates = [];
   for (const address of retained) {
-    if (repositories.has(address)) continue;
-    const repo = {
-      address, card: element("article", "panel module"), tags: [], status: "loading",
-      version: null, preview: null, kind: null, selected: false, revision: 0, refreshing: false,
-    };
-    repositories.set(address, repo);
-    renderModule(repo);
-    tagLoads.push({ repo });
+    let repo = repositories.get(address);
+    const shouldRefresh = refresh && visibleRepositories.has(address);
+    if (!repo) {
+      repo = {
+        address, card: element("article", "panel module"), tags: [], status: "loading",
+        version: null, preview: null, kind: null, selected: false, revision: 0, refreshing: false,
+      };
+      repositories.set(address, repo);
+      renderModule(repo);
+    } else if (!shouldRefresh) continue;
+    if (shouldRefresh) updates.push(new Promise((resolve) => tagLoads.push({ repo, refresh: true, resolve })));
+    else tagLoads.push({ repo });
   }
   setStatus("catalog");
   renderSummary();
   pumpQueue();
+  return Promise.all(updates);
 }
 
 function pumpQueue() {
@@ -226,17 +249,13 @@ function pumpQueue() {
 async function refreshCatalogs() {
   const control = $("refresh-catalogs");
   if (control.disabled) return;
-  const targets = [...repositories.values()].filter((repo) => visibleRepositories.has(repo.address));
   refreshing = true;
   control.disabled = true;
   control.setAttribute("aria-busy", "true");
   setStatus("catalog");
   try {
-    const updates = targets.map((repo) => new Promise((resolve) => {
-      tagLoads.push({ repo, refresh: true, resolve });
-    }));
-    pumpQueue();
-    await Promise.all(updates);
+    await loadStandardCatalog();
+    await syncCatalogs(new Map(catalogs), true);
   } finally {
     refreshing = false;
     control.removeAttribute("aria-busy");
@@ -381,10 +400,7 @@ function renderModule(repo) {
 
 function toggleModule(repo) {
   const board = repo.preview.metadata.type === "pcb";
-  const boardExists = [...repositories.values()].some((item) => {
-    return item !== repo && item.selected && item.preview.metadata.type === "pcb";
-  });
-  if (!repo.selected && board && boardExists) {
+  if (!repo.selected && board && selectedBoard()) {
     setStatus("catalog", "Сначала уберите выбранную плату из состава проекта.", "error");
     return;
   }
@@ -418,7 +434,8 @@ function filterModules() {
     if (!repo.card.hidden) visible[kind] += 1;
   }
   $("module-search").disabled = !visibleRepositories.size;
-  $("refresh-catalogs").disabled = refreshing || !visibleRepositories.size || loadingVisible;
+  // Обновление стандартного каталога доступно, даже если в defaults пока пусто.
+  $("refresh-catalogs").disabled = refreshing || !standardCatalog || loadingVisible;
   $("catalog-unclassified").hidden = !visible.unclassified;
   for (const kind of Object.keys(counts)) {
     const count = $(`count-${kind}`);
@@ -437,11 +454,13 @@ function selectedModules() {
   return [...repositories.values()].filter((repo) => repo.selected);
 }
 
+function selectedBoard(modules = selectedModules()) {
+  return modules.find((repo) => repo.kind === "pcb");
+}
+
 function renderSummary() {
   const name = projectName();
   const selected = selectedModules();
-  const board = selected.some((repo) => repo.preview.metadata.type === "pcb");
-  defaultBoardPreview.hidden = board;
   const list = $("selection");
   const summary = $("save-summary");
   list.replaceChildren();
@@ -450,10 +469,6 @@ function renderSummary() {
     const metadata = repo.preview.metadata;
     addLine(list, metadata.name, repo.version.name, () => toggleModule(repo));
     addLine(summary, metadata.document.split("/").at(-1), repo.version.name);
-  }
-  if (!board) {
-    addLine(list, "Стандартная плата", defaultTag);
-    addLine(summary, "default.PcbDoc", defaultTag);
   }
   addLine(summary, name ? `${name}.PrjPcb` : "Файл проекта", "");
 
@@ -561,12 +576,17 @@ $("pick-destination").addEventListener("click", async () => {
 
 $("build-project").addEventListener("click", async (event) => {
   const name = projectName();
-  if (!name || !destination) {
-    const detail = name ? "Выберите папку сохранения." : "Укажите имя на вкладке «Параметры проекта».";
-    setStatus("save", detail, "error");
+  const selected = selectedModules();
+  const validationError = [
+    !name && "Укажите имя на вкладке «Параметры проекта».",
+    !selectedBoard(selected) && boardRequiredMessage,
+    !destination && "Выберите папку сохранения.",
+  ].find(Boolean);
+  if (validationError) {
+    setStatus("save", validationError, "error");
     return;
   }
-  const modules = selectedModules().map((repo) => ({ repository: repo.address, tag: repo.version }));
+  const modules = selected.map((repo) => ({ repository: repo.address, tag: repo.version }));
   const formValues = new FormData($("project-form"));
   formValues.delete("p_Name");
   const parameters = Object.fromEntries(formValues);
@@ -608,9 +628,3 @@ activateTabs(moduleTabs, $("module-tab-pcb"), false);
 renderCatalogs();
 filterModules();
 renderSummary();
-if (window.__TAURI__) {
-  invoke("default_board_tag").then((tag) => {
-    defaultTag = tag;
-    renderSummary();
-  }).catch((error) => console.error(error));
-}

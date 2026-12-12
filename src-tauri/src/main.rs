@@ -7,12 +7,13 @@ mod git;
 mod module_cache;
 mod project;
 mod settings;
+mod standard_catalog;
 mod storage;
 #[cfg(test)]
 mod tests;
 mod workspace;
 
-use catalog::{CatalogImport, ModulePreview, ModuleVersion};
+use catalog::{Catalog, CatalogImport, ModulePreview, ModuleVersion};
 use existing_project::OpenedProject;
 use project::{BuildRequest, BuildResult};
 use settings::UserSettings;
@@ -83,13 +84,9 @@ async fn read_catalog(path: PathBuf) -> Result<CatalogImport, String> {
 }
 
 #[tauri::command]
-fn standard_catalog() -> CatalogImport {
-    CatalogImport::standard_board()
-}
-
-#[tauri::command]
-fn default_board_tag() -> &'static str {
-    catalog::DEFAULT_TAG
+async fn load_standard_catalog(app: AppHandle) -> Result<Catalog, String> {
+    let directory = user_directory(&app)?;
+    background(move || Ok(standard_catalog::load(&directory))).await
 }
 
 #[tauri::command]
@@ -217,8 +214,7 @@ fn main() {
             pick_existing_project,
             pick_destination,
             read_catalog,
-            standard_catalog,
-            default_board_tag,
+            load_standard_catalog,
             project_fields,
             load_settings,
             save_settings,

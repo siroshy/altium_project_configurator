@@ -10,11 +10,7 @@ const METADATA: &str = "metadata/module.json";
 const METADATA_LIMIT: u64 = 256 * 1024;
 const PREVIEW_LIMIT: u64 = 5 * 1024 * 1024;
 
-pub const DEFAULT_REPOSITORY: &str =
-    "https://git.nau-ra.local/oreu/projectbase-electronics/altium-modules/pcb-modules/default-pcb.git";
-pub const DEFAULT_TAG: &str = "0.0.1";
-
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CatalogFile {
     schema_version: u32,
@@ -22,7 +18,7 @@ struct CatalogFile {
     repositories: Vec<Repository>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize)]
 struct Repository {
     url: String,
 }
@@ -67,31 +63,22 @@ impl CatalogImport {
             .collect::<Result<Vec<_>, _>>()?;
         let id = sha256_hex(contents.as_bytes());
         Ok(Self {
-            catalog: Catalog {
-                id,
-                name: catalog.name,
-                repositories,
-                error: None,
-            },
+            catalog: Catalog::new(id, catalog.name, repositories),
             contents,
         })
-    }
-
-    pub fn standard_board() -> Self {
-        let file = CatalogFile {
-            schema_version: 1,
-            name: "Стандартная плата".into(),
-            repositories: vec![Repository {
-                url: DEFAULT_REPOSITORY.into(),
-            }],
-        };
-        let contents =
-            serde_json::to_string_pretty(&file).expect("standard catalog consists of strings");
-        Self::from_contents(contents).expect("standard catalog must be valid")
     }
 }
 
 impl Catalog {
+    pub fn new(id: String, name: String, repositories: Vec<String>) -> Self {
+        Self {
+            id,
+            name,
+            repositories,
+            error: None,
+        }
+    }
+
     pub fn unavailable(id: &str, name: String, error: String) -> Self {
         Self {
             id: id.into(),

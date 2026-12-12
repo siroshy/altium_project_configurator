@@ -1,5 +1,5 @@
 use crate::{
-    catalog::{Catalog, CatalogImport, DEFAULT_REPOSITORY},
+    catalog::{Catalog, CatalogImport},
     settings::UserSettings,
     storage::write_file,
 };
@@ -10,6 +10,13 @@ use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
 };
+
+// В старых настройках кнопка подключения платы сохраняла URL, а позже — хеш
+// сгенерированного JSON. Удаляем только эти записи, оставляя пользовательские каталоги.
+const REMOVED_STANDARD_BOARD_IDS: [&str; 2] = [
+    "https://git.nau-ra.local/oreu/projectbase-electronics/altium-modules/pcb-modules/default-pcb.git",
+    "75d49d6de941b2d61e2649ebb7ac1e13f40aafbb0886331894dedf8cc6f5cb02",
+];
 
 #[derive(Serialize)]
 pub struct WorkspaceSettings {
@@ -24,6 +31,9 @@ impl WorkspaceSettings {
         let mut catalogs = Vec::new();
         let mut imports = HashMap::new();
         for id in &settings.catalogs {
+            if REMOVED_STANDARD_BOARD_IDS.contains(&id.as_str()) {
+                continue;
+            }
             let catalog = if stored_id(id) {
                 read_stored(directory, id).unwrap_or_else(|error| {
                     Catalog::unavailable(id, "Недоступный каталог".into(), error)
@@ -95,9 +105,6 @@ fn read_stored(directory: &Path, id: &str) -> Result<Catalog, String> {
 }
 
 fn read_legacy(id: &str) -> Result<CatalogImport, String> {
-    if id == DEFAULT_REPOSITORY {
-        return Ok(CatalogImport::standard_board());
-    }
     let path = Path::new(id);
     if !path.is_absolute() {
         return Err("Подключите каталог заново.".into());

@@ -92,7 +92,7 @@
               </summary>
               <div id="catalogs" class="panel catalog-options"></div>
             </details>
-            <button type="button" class="secondary" id="refresh-catalogs" title="Обновить теги в отмеченных каталогах" disabled>
+            <button type="button" class="secondary" id="refresh-catalogs" title="Перечитать стандартный каталог и обновить теги модулей" disabled>
               Обновить
             </button>
             <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
@@ -121,10 +121,6 @@
         <aside class="selection">
           <h2>Состав проекта</h2>
           <div id="selection" class="selection-list"></div>
-          <details class="board-feature" id="default-board-preview" data-default-tag="0.0.1">
-            <summary>Предпросмотр стандартной платы</summary>
-            <img src="assets/default-pcb.png" alt="Стандартная двухслойная плата" loading="lazy">
-          </details>
         </aside>
       </div>
     </section>
@@ -210,7 +206,6 @@
           <div class="source-heading">
             <h3>Подключённые каталоги</h3>
             <div class="source-actions">
-              <button type="button" class="text-button" id="settings-standard-catalog">Репозиторий платы</button>
               <button type="button" class="secondary" id="settings-pick-catalog">Подключить JSON</button>
             </div>
           </div>
