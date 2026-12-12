@@ -390,6 +390,18 @@ label { font-weight: 500; }
 }
 .selection-line strong { display: block; font-size: 14px; font-weight: 600; }
 .selection-line code { display: inline-block; max-width: 100%; margin-top: 2px; font-size: 12px; }
+.save-file { display: grid; justify-content: stretch; gap: 4px; }
+.save-file-name {
+  --control-height: var(--compact-control-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 14px;
+}
+.save-file-extension { color: var(--quiet); font: .75rem var(--mono); white-space: nowrap; }
+.save-file-tag { justify-self: start; }
 
 #settings-dialog {
   width: min(720px, calc(100% - 32px));

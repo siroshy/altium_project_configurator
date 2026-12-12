@@ -73,10 +73,18 @@ pub fn validate_defaults(values: &HashMap<String, String>) -> Result<(), String>
 pub struct BuildRequest {
     name: String,
     destination: PathBuf,
-    modules: Vec<ModuleVersion>,
+    modules: Vec<BuildModule>,
     #[serde(default)]
     parameters: HashMap<String, String>,
     repository: Option<RepositoryInit>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BuildModule {
+    #[serde(flatten)]
+    version: ModuleVersion,
+    output_stem: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -115,7 +123,11 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
     let mut document_names = Vec::new();
     let mut seen_names = HashSet::new();
     let mut board_selected = false;
-    for version in request.modules {
+    for BuildModule {
+        version,
+        output_stem,
+    } in request.modules
+    {
         let (snapshot, metadata) = version.open(cache, true).map_err(|error| {
             format!(
                 "Тег «{}» в «{}». {error}",
@@ -132,21 +144,16 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
             board_selected = true;
         }
 
-        let filename = metadata.document.rsplit('/').next().unwrap_or_default();
-        if !valid_file_name(filename) {
-            return Err(format!(
-                "Имя файла «{filename}» несовместимо с Windows и Linux."
-            ));
-        }
+        let filename = module_output_name(&metadata.document, output_stem.as_deref())?;
         if !seen_names.insert(filename.to_lowercase()) {
             return Err(format!(
                 "Несколько модулей используют имя файла «{filename}»."
             ));
         }
         snapshot
-            .copy_file(&metadata.document, &stage.path().join(filename))
+            .copy_file(&metadata.document, &stage.path().join(&filename))
             .map_err(|error| format!("«{}» ({}). {error}", metadata.name, version.tag.name))?;
-        document_names.push(filename.to_owned());
+        document_names.push(filename);
     }
 
     if !board_selected {
@@ -166,6 +173,31 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
     Ok(BuildResult {
         project_file: target.join(project_name),
     })
+}
+
+fn module_output_name(source: &str, output_stem: Option<&str>) -> Result<String, String> {
+    let original = source.rsplit('/').next().unwrap_or_default();
+    let filename = if let Some(stem) = output_stem.map(str::trim).filter(|stem| !stem.is_empty()) {
+        if !valid_file_name(stem) {
+            return Err(format!(
+                "Имя «{stem}» для файла «{original}» несовместимо с Windows и Linux."
+            ));
+        }
+        // Расширение берём из проверенных метаданных выбранной версии. Переименование
+        // меняет только выходной файл и ссылку на него в проекте.
+        let (_, extension) = original
+            .rsplit_once('.')
+            .ok_or_else(|| format!("В имени «{original}» отсутствует расширение."))?;
+        format!("{stem}.{extension}")
+    } else {
+        original.to_owned()
+    };
+    if !valid_file_name(&filename) {
+        return Err(format!(
+            "Имя файла «{filename}» несовместимо с Windows и Linux."
+        ));
+    }
+    Ok(filename)
 }
 
 fn project_parameters(
@@ -321,6 +353,8 @@ fn valid_file_name(name: &str) -> bool {
         && name.encode_utf16().count() <= 255
         && name.len() <= 255
         && !name.ends_with([' ', '.'])
-        && !name.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*'])
+        && !name.contains([
+            '<', '>', ':', '"', '/', '\\', '|', '?', '*', '\u{2028}', '\u{2029}',
+        ])
         && !name.chars().any(char::is_control)
 }

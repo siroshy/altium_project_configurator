@@ -463,15 +463,12 @@ function renderSummary() {
   const name = projectName();
   const selected = selectedModules();
   const list = $("selection");
-  const summary = $("save-summary");
   list.replaceChildren();
-  summary.replaceChildren();
   for (const repo of selected) {
     const metadata = repo.preview.metadata;
     addLine(list, metadata.name, repo.version.name, () => toggleModule(repo));
-    addLine(summary, metadata.document.split("/").at(-1), repo.version.name);
   }
-  addLine(summary, name ? `${name}.PrjPcb` : "Файл проекта", "");
+  renderProjectOutputFiles(selected, name, destination);
 
   $("filename").textContent = name ? `${name}.PrjPcb` : "… .PrjPcb";
   $("destination").value = destination;
@@ -540,7 +537,8 @@ $("build-project").addEventListener("click", async (event) => {
     setStatus("save", validationError, "error");
     return;
   }
-  const modules = selected.map((repo) => ({ repository: repo.address, tag: repo.version }));
+  const buildDestination = destination;
+  const modules = selected.map(moduleBuildRequest);
   const formValues = new FormData($("project-form"));
   formValues.delete("p_Name");
   const parameters = Object.fromEntries(formValues);
@@ -548,17 +546,21 @@ $("build-project").addEventListener("click", async (event) => {
   const buildButton = event.currentTarget;
   setProjectRepositoryBusy(true);
   buildButton.disabled = true;
+  renderProjectOutputFiles(selected, name, buildDestination);
   setStatus("save", "Сборка проекта и инициализация Git…");
   try {
     const result = await invoke("build_project", {
-      request: { name, destination, modules, parameters, repository }, cacheModules: userSettings.cacheModules,
+      request: { name, destination: buildDestination, modules, parameters, repository },
+      cacheModules: userSettings.cacheModules,
     });
+    markProjectOutputCompleted(name, buildDestination);
     setStatus("save", `Проект собран: ${result.projectFile}`, "success");
   } catch (error) {
     setStatus("save", String(error), "error");
   } finally {
     setProjectRepositoryBusy(false);
     buildButton.disabled = false;
+    renderProjectOutputFiles(selectedModules(), projectName(), destination);
   }
 });
 

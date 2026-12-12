@@ -104,6 +104,61 @@ fn assemble(
 }
 
 #[test]
+fn renames_only_project_outputs_and_checks_filename_collisions() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let board_repo = root.join("board");
+    let first_repo = root.join("first");
+    let second_repo = root.join("second");
+    module(&board_repo, "Board.PcbDoc", "pcb");
+    module(&first_repo, "Sheet.SchDoc", "schematic");
+    module(&second_repo, "Sheet.SchDoc", "schematic");
+
+    let mut board = selected(board_repo.to_str().unwrap(), "v2.0.0");
+    let mut first = selected(first_repo.to_str().unwrap(), "v2.0.0");
+    let mut second = selected(second_repo.to_str().unwrap(), "v2.0.0");
+    board["outputStem"] = json!("Плата.v2");
+    first["outputStem"] = json!("Power");
+
+    // Проверяем повторную сборку после ошибки: невалидные имена и коллизии
+    // не должны публиковать проект и мешать исправлению.
+    for (stem, expected) in [
+        ("power", "Несколько модулей"),
+        ("../escape", "несовместимо"),
+        ("NUL", "несовместимо"),
+    ] {
+        second["outputStem"] = json!(stem);
+        let error = assemble(
+            root,
+            "Controller",
+            vec![board.clone(), first.clone(), second.clone()],
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains(expected), "{error}");
+        assert!(!root.join("Controller").exists());
+        assert!(!root.join("escape.SchDoc").exists());
+    }
+
+    second["outputStem"] = json!(" ");
+    assemble(root, "Controller", vec![board, first, second]).unwrap();
+    let output = root.join("Controller");
+    let contents = fs::read_to_string(output.join("Controller.PrjPcb")).unwrap();
+    for filename in ["Плата.v2.PcbDoc", "Power.SchDoc", "Sheet.SchDoc"] {
+        assert_eq!(
+            fs::read_to_string(output.join(filename)).unwrap(),
+            "second version"
+        );
+        assert!(contents.contains(&format!("DocumentPath={filename}\r\n")));
+    }
+    assert!(!output.join("Board.PcbDoc").exists());
+    assert!(!contents.contains("DocumentPath=Board.PcbDoc"));
+    assert!(board_repo.join("Board.PcbDoc").exists());
+    assert!(first_repo.join("Sheet.SchDoc").exists());
+    assert!(!first_repo.join("Power.SchDoc").exists());
+}
+
+#[test]
 fn initializes_project_repositories_with_the_selected_commit_history() {
     const ISOLATED_GIT_CONFIG: &str = "ALTIUM_TEST_PROJECT_REPOSITORY";
     if std::env::var_os(ISOLATED_GIT_CONFIG).is_none() {
