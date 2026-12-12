@@ -84,93 +84,89 @@
       </form>
     </section>
 
-    <section class="shell" id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
-      <div class="catalog-layout">
-        <div class="catalog-main">
-          <div class="module-toolbar">
-            <details id="catalog-filter" class="catalog-filter">
-              <summary id="catalog-filter-summary">
-                Каталоги <span id="catalog-count" class="module-count" hidden></span>
-              </summary>
-              <div id="catalogs" class="panel catalog-options"></div>
-            </details>
-            <button type="button" class="secondary" id="refresh-catalogs" title="Перечитать стандартный каталог и обновить теги модулей" disabled>
-              Обновить
-            </button>
-            <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
-          </div>
-          <div class="tabs module-tabs" role="tablist" aria-label="Тип модуля">
-            <button type="button" id="module-tab-pcb" role="tab" aria-controls="catalog-pcb" data-module-tab="pcb">
-              Платы <span id="count-pcb" class="module-count" hidden></span>
-            </button>
-            <button type="button" id="module-tab-schematic" role="tab" aria-controls="catalog-schematic" data-module-tab="schematic">
-              Схемные листы <span id="count-schematic" class="module-count" hidden></span>
-            </button>
-          </div>
-          <section id="catalog-pcb" role="tabpanel" aria-labelledby="module-tab-pcb">
-            <div id="modules-pcb" class="module-grid"></div>
-            <p class="catalog-empty muted" id="empty-pcb" hidden></p>
-          </section>
-          <section id="catalog-schematic" role="tabpanel" aria-labelledby="module-tab-schematic" hidden>
-            <div id="modules-schematic" class="module-grid"></div>
-            <p class="catalog-empty muted" id="empty-schematic" hidden></p>
-          </section>
-          <section id="catalog-unclassified" class="catalog-unclassified" hidden>
-            <h2>Состояние репозиториев</h2>
-            <div id="modules-unclassified" class="module-grid"></div>
-          </section>
+    <section class="shell project-split" id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+      <div class="project-pane-scroll" tabindex="0" role="region" aria-label="Модули каталога">
+        <div class="module-toolbar">
+          <details id="catalog-filter" class="catalog-filter">
+            <summary id="catalog-filter-summary">
+              Каталоги <span id="catalog-count" class="module-count" hidden></span>
+            </summary>
+            <div id="catalogs" class="panel catalog-options"></div>
+          </details>
+          <button type="button" class="secondary" id="refresh-catalogs" title="Перечитать стандартный каталог и обновить теги модулей" disabled>
+            Обновить
+          </button>
+          <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
         </div>
-        <aside class="selection">
-          <h2>Состав проекта</h2>
-          <div id="selection" class="selection-list"></div>
-        </aside>
+        <div class="tabs module-tabs" role="tablist" aria-label="Тип модуля">
+          <button type="button" id="module-tab-pcb" role="tab" aria-controls="catalog-pcb" data-module-tab="pcb">
+            Платы <span id="count-pcb" class="module-count" hidden></span>
+          </button>
+          <button type="button" id="module-tab-schematic" role="tab" aria-controls="catalog-schematic" data-module-tab="schematic">
+            Схемные листы <span id="count-schematic" class="module-count" hidden></span>
+          </button>
+        </div>
+        <section id="catalog-pcb" role="tabpanel" aria-labelledby="module-tab-pcb">
+          <div id="modules-pcb" class="module-grid"></div>
+          <p class="catalog-empty muted" id="empty-pcb" hidden></p>
+        </section>
+        <section id="catalog-schematic" role="tabpanel" aria-labelledby="module-tab-schematic" hidden>
+          <div id="modules-schematic" class="module-grid"></div>
+          <p class="catalog-empty muted" id="empty-schematic" hidden></p>
+        </section>
+        <section id="catalog-unclassified" class="catalog-unclassified" hidden>
+          <h2>Состояние репозиториев</h2>
+          <div id="modules-unclassified" class="module-grid"></div>
+        </section>
       </div>
+      <aside class="panel selection" aria-labelledby="selection-title">
+        <h2 class="selection-title" id="selection-title">Состав проекта</h2>
+        <div id="selection" class="selection-list project-pane-scroll" tabindex="0" role="group" aria-labelledby="selection-title"></div>
+      </aside>
     </section>
 
-    <section class="shell" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
-      <div class="save-layout">
-        <div class="form-panel">
-          <label for="destination">Родительская папка</label>
-          <div class="input-with-button">
-            <input id="destination" type="text" readonly placeholder="Папка не выбрана">
-            <button type="button" class="secondary" id="pick-destination">Выбрать</button>
-          </div>
-          <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
-          <fieldset id="project-repository" class="project-repository repository-fields">
-            <legend>Инициализация репозитория Git</legend>
-            <label for="project-origin">Адрес origin</label>
-            <div class="input-with-button">
-              <input type="text" id="project-origin" placeholder="https://git.example.com/team/project.git" spellcheck="false" autocomplete="off" aria-describedby="project-origin-hint">
-              <button type="button" class="secondary" id="verify-project-origin" disabled>Проверить</button>
-            </div>
-            <p class="hint" id="project-origin-hint">Укажите пустой репозиторий или оставьте поле пустым для работы локально.</p>
-            <p class="hint" id="project-origin-status" role="status" hidden></p>
-            <label class="repository-action" for="project-git-action">Действие после инициализации
-              <select id="project-git-action" aria-describedby="project-git-action-hint">
-                <option value="empty">Ничего не делать</option>
-                <option value="readme">Создать README.md и коммит Init</option>
-                <option value="development">Создать README.md и рабочую ветку</option>
-              </select>
-            </label>
-            <p class="hint" id="project-git-action-hint">Создаётся репозиторий без коммитов.</p>
-            <div class="repository-branches">
-              <label for="project-main-branch">Основная ветка
-                <input type="text" id="project-main-branch" spellcheck="false" autocomplete="off">
-              </label>
-              <label for="project-development-branch">Рабочая ветка
-                <input type="text" id="project-development-branch" spellcheck="false" autocomplete="off" disabled>
-              </label>
-            </div>
-            <label class="repository-commit" for="project-template-commit-message">Сообщение второго коммита
-              <input type="text" id="project-template-commit-message" autocomplete="off" disabled>
-            </label>
-          </fieldset>
+    <section class="shell project-split" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
+      <div class="form-panel project-pane-scroll" tabindex="0" role="region" aria-label="Параметры сохранения">
+        <label for="destination">Родительская папка</label>
+        <div class="input-with-button">
+          <input id="destination" type="text" readonly placeholder="Папка не выбрана">
+          <button type="button" class="secondary" id="pick-destination">Выбрать</button>
         </div>
-        <aside class="selection">
-          <h2>Файлы проекта</h2>
-          <div id="save-summary" class="selection-list"></div>
-        </aside>
+        <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
+        <fieldset id="project-repository" class="project-repository repository-fields">
+          <legend>Инициализация репозитория Git</legend>
+          <label for="project-origin">Адрес origin</label>
+          <div class="input-with-button">
+            <input type="text" id="project-origin" placeholder="https://git.example.com/team/project.git" spellcheck="false" autocomplete="off" aria-describedby="project-origin-hint">
+            <button type="button" class="secondary" id="verify-project-origin" disabled>Проверить</button>
+          </div>
+          <p class="hint" id="project-origin-hint">Укажите пустой репозиторий или оставьте поле пустым для работы локально.</p>
+          <p class="hint" id="project-origin-status" role="status" hidden></p>
+          <label class="repository-action" for="project-git-action">Действие после инициализации
+            <select id="project-git-action" aria-describedby="project-git-action-hint">
+              <option value="empty">Ничего не делать</option>
+              <option value="readme">Создать README.md и коммит Init</option>
+              <option value="development">Создать README.md и рабочую ветку</option>
+            </select>
+          </label>
+          <p class="hint" id="project-git-action-hint">Создаётся репозиторий без коммитов.</p>
+          <div class="repository-branches">
+            <label for="project-main-branch">Основная ветка
+              <input type="text" id="project-main-branch" spellcheck="false" autocomplete="off">
+            </label>
+            <label for="project-development-branch">Рабочая ветка
+              <input type="text" id="project-development-branch" spellcheck="false" autocomplete="off" disabled>
+            </label>
+          </div>
+          <label class="repository-commit" for="project-template-commit-message">Сообщение второго коммита
+            <input type="text" id="project-template-commit-message" autocomplete="off" disabled>
+          </label>
+        </fieldset>
       </div>
+      <aside class="panel selection" aria-labelledby="save-summary-title">
+        <h2 class="selection-title" id="save-summary-title">Файлы проекта</h2>
+        <div id="save-summary" class="selection-list project-pane-scroll" tabindex="0" role="group" aria-labelledby="save-summary-title"></div>
+      </aside>
     </section>
   </main>
 

@@ -239,13 +239,34 @@ label { font-weight: 500; }
 #toggle-parameters[aria-expanded="true"]::after { content: " ▴"; }
 .parameter-filename { margin: .75rem 0 0; }
 
-.catalog-layout, .save-layout {
+/* Рабочая область задаёт высоту обеим колонкам. В каждой прокручивается свой контейнер. */
+.project-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(206px, .39fr);
-  gap: 18px;
-  align-items: start;
+  block-size: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, .42fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(12px, 1.8vw, 22px);
 }
-.selection { padding-inline-start: var(--space); border-inline-start: 1px solid var(--line); }
+.project-pane-scroll {
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  touch-action: pan-x pan-y;
+}
+.project-pane-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.project-split > .project-pane-scroll { padding: 4px; }
+.selection {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.selection-title {
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--line);
+}
 .form-panel label { display: block; margin-bottom: 8px; }
 .input-with-button { display: flex; align-items: center; gap: 8px; }
 .input-with-button input { flex: 1; }
@@ -266,9 +287,8 @@ label { font-weight: 500; }
 #project-origin-status[data-kind="error"] { color: var(--error); white-space: pre-line; }
 #project-origin-status[data-kind="success"] { color: var(--accent); }
 
-.module-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.module-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #module-search { flex: 1 1 135px; border-radius: 999px; padding-inline: .9rem; }
-.catalog-filter { position: relative; }
 .catalog-filter summary {
   display: flex;
   align-items: center;
@@ -292,7 +312,7 @@ label { font-weight: 500; }
   z-index: 2;
   top: calc(100% + 6px);
   inset-inline-start: 0;
-  width: min(320px, calc(100vw - 2 * var(--gutter)));
+  width: min(320px, 100%);
   max-height: min(290px, 45vh);
   overflow: auto;
   padding: 6px;
@@ -381,7 +401,7 @@ label { font-weight: 500; }
 .module-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: transparent; }
 .module-actions [aria-pressed="true"]:hover { background: var(--raised); color: var(--raised-accent); }
 
-.selection-list { margin-top: 10px; }
+.selection-list { padding-inline: 14px; }
 .selection-line {
   display: flex;
   align-items: center;
@@ -389,9 +409,9 @@ label { font-weight: 500; }
   gap: 6px;
   min-height: 45px;
   padding: 8px 0;
-  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
+.selection-line + .selection-line { border-block-start: 1px solid var(--line); }
 .selection-line strong { display: block; font-size: 14px; font-weight: 600; }
 .selection-line code { display: inline-block; max-width: 100%; margin-top: 2px; font-size: 12px; }
 .save-file { display: grid; justify-content: stretch; gap: 4px; }
@@ -548,18 +568,16 @@ label { font-weight: 500; }
 .settings-footer { border-top: 1px solid var(--line); }
 #settings-status { max-height: 5em; overflow: auto; white-space: pre-line; }
 
-@media (max-width: 980px) {
-  .catalog-layout, .save-layout { grid-template-columns: minmax(0, 1fr) minmax(175px, .46fr); gap: 12px; }
-}
-
 @media (max-width: 780px) {
   .workspace > .shell { padding-block: 18px 22px; }
   .module-tabs { margin: 6px 0 10px; }
 }
 
 @media (max-width: 580px) {
-  .catalog-layout, .save-layout { grid-template-columns: minmax(0, 1fr); }
-  .selection { padding: var(--space) 0 0; border-inline-start: 0; border-top: 1px solid var(--line); }
+  .project-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, .72fr);
+  }
   .stage-bar-inner { flex-wrap: wrap; gap: 6px; }
   .stage-status { flex: 1 0 100%; }
   .stage-actions { margin-inline-start: auto; }

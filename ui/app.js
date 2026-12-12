@@ -463,11 +463,12 @@ function renderSummary() {
   const name = projectName();
   const selected = selectedModules();
   const list = $("selection");
-  list.replaceChildren();
+  const rows = document.createDocumentFragment();
   for (const repo of selected) {
     const metadata = repo.preview.metadata;
-    addLine(list, metadata.name, repo.version.name, () => toggleModule(repo));
+    addLine(rows, metadata.name, repo.version.name, () => toggleModule(repo));
   }
+  list.replaceChildren(rows);
   renderProjectOutputFiles(selected, name, destination);
 
   $("filename").textContent = name ? `${name}.PrjPcb` : "… .PrjPcb";

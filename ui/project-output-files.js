@@ -33,7 +33,8 @@ function renderProjectOutputFiles(selected, name, destination) {
   const activeVersion = outputNameEditors.get(activeInput);
   const selectionStart = activeInput?.selectionStart;
   const selectionEnd = activeInput?.selectionEnd;
-  summary.replaceChildren();
+  const rows = document.createDocumentFragment();
+  let editorToRestore = null;
 
   for (const repo of selected) {
     const original = repo.preview.metadata.document.split("/").at(-1);
@@ -59,14 +60,16 @@ function renderProjectOutputFiles(selected, name, destination) {
     outputNameEditors.set(input, version);
     label.append(input, element("span", "save-file-extension", extension));
     row.append(label, element("code", "save-file-tag", version.name));
-    summary.append(row);
-
-    // Список может обновиться, пока в фоне читаются метаданные других модулей.
-    // Если файл по-прежнему выбран, возвращаем фокус и позицию курсора.
-    if (activeVersion === version && !locked) {
-      input.focus({ preventScroll: true });
-      input.setSelectionRange(selectionStart, selectionEnd);
-    }
+    rows.append(row);
+    if (activeVersion === version && !locked) editorToRestore = input;
   }
-  addLine(summary, name ? `${name}.PrjPcb` : "Файл проекта", "");
+  addLine(rows, name ? `${name}.PrjPcb` : "Файл проекта", "");
+  summary.replaceChildren(rows);
+
+  // При фоновой загрузке модулей восстанавливаем редактор после подстановки
+  // всех строк. Так браузер не ограничит прокрутку высотой неполного списка.
+  if (editorToRestore) {
+    editorToRestore.focus({ preventScroll: true });
+    editorToRestore.setSelectionRange(selectionStart, selectionEnd);
+  }
 }
