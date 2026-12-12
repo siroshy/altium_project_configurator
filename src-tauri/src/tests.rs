@@ -267,6 +267,34 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
 }
 
 #[test]
+fn persists_palette_overrides_for_both_themes_and_rejects_invalid_colors() {
+    let workspace = tempfile::tempdir().unwrap();
+    let preferences = json!({
+        "theme": "system",
+        "appearance": {
+            "preset": "iris",
+            "dark": {"background": "#211D2B", "accent": "#aa99ee"},
+            "light": {"surface": "#faf9ff", "text": "#28243a"}
+        }
+    });
+    let settings: UserSettings = serde_json::from_value(preferences.clone()).unwrap();
+    settings.save(workspace.path()).unwrap();
+
+    let mut invalid = preferences.clone();
+    invalid["appearance"]["light"]["text"] = json!("red");
+    let settings: UserSettings = serde_json::from_value(invalid).unwrap();
+    assert!(settings
+        .save(workspace.path())
+        .unwrap_err()
+        .contains("Текст"));
+
+    let loaded = serde_json::to_value(UserSettings::load(workspace.path()).unwrap()).unwrap();
+    assert_eq!(loaded["theme"], preferences["theme"]);
+    assert_eq!(loaded["appearance"], preferences["appearance"]);
+    assert!(loaded.get("accent").is_none());
+}
+
+#[test]
 fn rejects_relative_repository_paths_in_catalogs() {
     for relative in [
         "module",

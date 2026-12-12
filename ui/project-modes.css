@@ -35,7 +35,7 @@
   padding: 1.375rem 1rem;
   border: 1px solid var(--input-line);
   border-radius: .875rem;
-  color: var(--heading);
+  color: var(--text);
   background: var(--surface);
   font-size: 1.125rem;
   font-weight: 650;
@@ -43,17 +43,13 @@
 }
 
 .project-launch-create {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--input-line));
-  background: color-mix(in srgb, var(--accent-fill) 10%, var(--surface));
+  border-color: var(--surface-accent);
 }
 
 .project-launch-button:hover:enabled {
   border-color: var(--accent);
+  color: var(--raised-text);
   background: var(--raised);
-}
-
-.project-launch-create:hover:enabled {
-  background: color-mix(in srgb, var(--accent-fill) 18%, var(--surface));
 }
 
 .project-launch-icon {
@@ -63,7 +59,7 @@
   place-items: center;
   border: 1px solid var(--input-line);
   border-radius: 50%;
-  color: var(--heading);
+  color: var(--raised-text);
   background: var(--raised);
 }
 

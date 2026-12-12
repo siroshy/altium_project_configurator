@@ -1,4 +1,7 @@
-use crate::storage::write_json;
+use crate::{
+    appearance::{is_hex_color, AppearanceSettings},
+    storage::write_json,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -16,28 +19,19 @@ pub enum Theme {
     System,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UserSettings {
     theme: Theme,
-    accent: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    appearance: Option<AppearanceSettings>,
+    // Акцент из старых настроек читается при первом открытии и переносится при сохранении.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accent: Option<String>,
     project_directory: Option<PathBuf>,
     pub catalogs: Vec<String>,
     cache_modules: bool,
     project_defaults: HashMap<String, String>,
-}
-
-impl Default for UserSettings {
-    fn default() -> Self {
-        Self {
-            theme: Theme::Dark,
-            accent: "#0172ad".into(),
-            project_directory: None,
-            catalogs: Vec::new(),
-            cache_modules: false,
-            project_defaults: HashMap::new(),
-        }
-    }
 }
 
 impl UserSettings {
@@ -52,13 +46,15 @@ impl UserSettings {
     }
 
     pub fn save(&self, directory: &Path) -> Result<(), String> {
-        if self.accent.len() != 7
-            || !self.accent.starts_with('#')
-            || !self.accent.as_bytes()[1..]
-                .iter()
-                .all(u8::is_ascii_hexdigit)
+        if self
+            .accent
+            .as_deref()
+            .is_some_and(|color| !is_hex_color(color))
         {
             return Err("Укажите акцентный цвет в формате #RRGGBB.".into());
+        }
+        if let Some(appearance) = &self.appearance {
+            appearance.validate()?;
         }
         if self
             .project_directory

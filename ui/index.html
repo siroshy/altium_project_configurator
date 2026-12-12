@@ -4,9 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Altium Project Configurator</title>
+  <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="project-modes.css">
   <script defer src="app.js"></script>
+  <script defer src="theme-palettes.js"></script>
+  <script defer src="appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="project-modes.js"></script>
   <script defer src="window-input.js"></script>
@@ -178,15 +181,23 @@
                 <option value="system">Системная</option>
               </select>
             </label>
-            <div>
-              <label for="settings-accent">Акцентный цвет</label>
-              <div class="settings-accent">
-                <input type="color" id="settings-accent" value="#0172ad">
-                <output id="accent-value" for="settings-accent"></output>
-                <button type="button" class="text-button" id="reset-accent">Сбросить</button>
-              </div>
-            </div>
+            <label for="settings-preset">Пресет
+              <select id="settings-preset"></select>
+            </label>
           </div>
+          <fieldset class="settings-palette">
+            <legend>Цвета темы</legend>
+            <div class="settings-palette-toolbar">
+              <label for="settings-palette-variant" id="settings-palette-variant-field" hidden>Палитра
+                <select id="settings-palette-variant">
+                  <option value="dark">Тёмная</option>
+                  <option value="light">Светлая</option>
+                </select>
+              </label>
+              <button type="button" class="text-button" id="reset-palette">Сбросить цвета</button>
+            </div>
+            <div id="settings-colors" class="settings-colors"></div>
+          </fieldset>
           <div class="settings-directory">
             <label for="settings-destination">Папка проектов Altium по умолчанию</label>
             <div class="input-with-button">

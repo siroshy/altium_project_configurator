@@ -14,7 +14,7 @@
       "minWidth": 740,
       "minHeight": 560,
       "zoomHotkeysEnabled": false,
-      "backgroundColor": "#13171f"
+      "backgroundColor": "#17191e"
     }],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self'; script-src 'self'"

@@ -1,12 +1,9 @@
 "use strict";
 
-const defaultAccent = "#0172ad";
-const systemTheme = matchMedia("(prefers-color-scheme: dark)");
 const settingsTabs = [...document.querySelectorAll("[data-settings-tab]")];
 const settingsDialog = $("settings-dialog");
 let userSettings = {
   theme: "dark",
-  accent: defaultAccent,
   projectDirectory: null,
   catalogs: [],
   cacheModules: false,
@@ -21,54 +18,6 @@ function projectFieldDefault(field) {
   const defaults = userSettings.projectDefaults;
   return !field.readOnly && Object.hasOwn(defaults, field.key)
     ? defaults[field.key] : field.defaultValue ?? "";
-}
-
-function setAppearance(theme, accent) {
-  const dark = theme === "dark" || (theme === "system" && systemTheme.matches);
-  const root = document.documentElement;
-  root.dataset.theme = dark ? "dark" : "light";
-  const color = /^#[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : defaultAccent;
-  if (color === defaultAccent) {
-    for (const token of ["--accent", "--accent-fill", "--accent-ink", "--accent-hover-tint"]) {
-      root.style.removeProperty(token);
-    }
-    return;
-  }
-  const channels = colorChannels(color);
-  const lightFill = luminance(channels) > .179;
-  root.style.setProperty("--accent-fill", color);
-  root.style.setProperty("--accent-ink", lightFill ? "#000" : "#fff");
-  root.style.setProperty("--accent-hover-tint", lightFill ? "#fff" : "#000");
-  const surface = getComputedStyle(root).getPropertyValue("--raised").trim();
-  const background = luminance(colorChannels(surface));
-  const target = dark ? 255 : 0;
-  let foreground = channels;
-  for (let weight = .1; contrast(luminance(foreground), background) < 4.5; weight += .1) {
-    foreground = channels.map((channel) => Math.round(channel + (target - channel) * weight));
-  }
-  root.style.setProperty("--accent", `rgb(${foreground.join(", ")})`);
-}
-
-function colorChannels(color) {
-  return color.slice(1).match(/../g).map((part) => parseInt(part, 16));
-}
-
-function luminance(channels) {
-  const [red, green, blue] = channels.map((channel) => {
-    const value = channel / 255;
-    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
-  });
-  return .2126 * red + .7152 * green + .0722 * blue;
-}
-
-function contrast(first, second) {
-  return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
-}
-
-function previewAppearance() {
-  const accent = $("settings-accent").value;
-  $("accent-value").value = accent.toUpperCase();
-  setAppearance($("settings-theme").value, accent);
 }
 
 function setSettingsStatus(text = "", kind = "") {
@@ -164,13 +113,11 @@ bindTabs(settingsTabs, (tab, focus) => {
 });
 $("open-settings").addEventListener("click", () => {
   settingsCatalogs = new Map(catalogs);
-  $("settings-theme").value = userSettings.theme;
-  $("settings-accent").value = userSettings.accent;
+  openAppearanceEditor(userSettings);
   $("settings-destination").value = userSettings.projectDirectory ?? "";
   $("settings-cache").checked = userSettings.cacheModules;
   activateTabs(settingsTabs, $("settings-tab-interface"), false);
   $("settings-content").scrollTop = 0;
-  previewAppearance();
   renderSettingsCatalogs();
   renderDefaultFields();
   setSettingsStatus(settingsLoadError, settingsLoadError ? "error" : "");
@@ -185,18 +132,12 @@ settingsDialog.addEventListener("cancel", (event) => {
 });
 settingsDialog.addEventListener("close", () => {
   settingsCatalogs.clear();
-  setAppearance(userSettings.theme, userSettings.accent);
+  applySavedAppearance(userSettings);
   $("open-settings").focus();
 });
 systemTheme.addEventListener("change", () => {
-  if (settingsDialog.open) previewAppearance();
-  else setAppearance(userSettings.theme, userSettings.accent);
-});
-$("settings-theme").addEventListener("change", previewAppearance);
-$("settings-accent").addEventListener("input", previewAppearance);
-$("reset-accent").addEventListener("click", () => {
-  $("settings-accent").value = defaultAccent;
-  previewAppearance();
+  // Пока открыт редактор, остаёмся на палитре, которую выбрал пользователь для предпросмотра.
+  if (!settingsDialog.open) applySavedAppearance(userSettings);
 });
 $("pick-settings-destination").addEventListener("click", async () => {
   const input = $("settings-destination");
@@ -245,8 +186,7 @@ $("settings-form").addEventListener("submit", async (event) => {
   }
   const projectDirectory = $("settings-destination").value;
   const settings = {
-    theme: $("settings-theme").value,
-    accent: $("settings-accent").value,
+    ...appearanceForSave(),
     projectDirectory: projectDirectory.trim() ? projectDirectory : null,
     cacheModules: $("settings-cache").checked,
     catalogs: [...settingsCatalogs.keys()],
@@ -282,7 +222,7 @@ async function initializeSettings() {
   } else {
     settingsLoadError = String(settings.reason);
   }
-  setAppearance(userSettings.theme, userSettings.accent);
+  applySavedAppearance(userSettings);
   if (!destinationEdited) destination = userSettings.projectDirectory ?? "";
   if (fields.status === "fulfilled") {
     projectFieldGroups = fields.value;
