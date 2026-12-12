@@ -127,14 +127,17 @@
 
     <section class="shell project-split" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
       <div class="form-panel project-pane-scroll" tabindex="0" role="region" aria-label="Параметры сохранения">
-        <label for="destination">Родительская папка</label>
-        <div class="input-with-button">
-          <input id="destination" type="text" readonly placeholder="Папка не выбрана">
-          <button type="button" class="secondary" id="pick-destination">Выбрать</button>
-        </div>
-        <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
-        <fieldset id="project-repository" class="project-repository repository-fields">
-          <legend>Инициализация репозитория Git</legend>
+        <section class="save-section" aria-labelledby="save-path-title">
+          <h2 class="save-section-title" id="save-path-title">Путь сохранения</h2>
+          <label for="destination">Родительская папка</label>
+          <div class="input-with-button">
+            <input id="destination" type="text" readonly placeholder="Папка не выбрана">
+            <button type="button" class="secondary" id="pick-destination">Выбрать</button>
+          </div>
+          <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
+        </section>
+        <fieldset id="project-repository" class="save-section repository-fields">
+          <legend class="save-section-title"><h2>Git</h2></legend>
           <label for="project-origin">Адрес origin</label>
           <div class="input-with-button">
             <input type="text" id="project-origin" placeholder="https://git.example.com/team/project.git" spellcheck="false" autocomplete="off" aria-describedby="project-origin-hint">

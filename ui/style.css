@@ -256,6 +256,11 @@ label { font-weight: 500; }
 }
 .project-pane-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .project-split > .project-pane-scroll { padding: 4px; }
+.project-split > .form-panel {
+  /* Внутренний отступ также отделяет поля от накладываемой полосы прокрутки. */
+  padding-block: 4px 12px;
+  padding-inline: 4px 16px;
+}
 .selection {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -268,17 +273,12 @@ label { font-weight: 500; }
   border-block-end: 1px solid var(--line);
 }
 .form-panel label { display: block; margin-bottom: 8px; }
+fieldset.save-section { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.save-section + .save-section { margin-block-start: 24px; }
+.save-section-title { margin-block-end: 10px; padding: 0; }
 .input-with-button { display: flex; align-items: center; gap: 8px; }
 .input-with-button input { flex: 1; }
 .input-with-button button { flex: none; white-space: nowrap; }
-.project-repository {
-  min-width: 0;
-  margin: 18px 0 0;
-  padding: 12px 14px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.project-repository legend { padding-inline: 5px; color: var(--heading); font-weight: 600; }
 .repository-fields label { display: block; }
 .repository-fields :is(.repository-action, .repository-commit) { margin-top: 12px; }
 .repository-fields select, .repository-fields label input { display: block; width: 100%; margin-top: 6px; }
