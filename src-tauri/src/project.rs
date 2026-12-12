@@ -9,10 +9,13 @@ use std::{
 };
 
 #[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectFieldGroup {
     label: String,
     #[serde(default)]
     primary: bool,
+    #[serde(default)]
+    show_defaults_expanded: bool,
     fields: Vec<ProjectField>,
 }
 
@@ -25,6 +28,8 @@ struct ProjectField {
     example: Option<String>,
     #[serde(default)]
     read_only: bool,
+    #[serde(default)]
+    project_specific: bool,
 }
 
 pub fn fields() -> Vec<ProjectFieldGroup> {
@@ -32,13 +37,16 @@ pub fn fields() -> Vec<ProjectFieldGroup> {
         .expect("bundled project fields must match the schema")
 }
 
-pub fn validate_defaults(values: &HashMap<String, String>) -> Result<(), String> {
-    let name = values.get("p_Name").map_or("", |name| name.trim());
-    if !name.is_empty() && (!valid_file_name(name) || !valid_file_name(&format!("{name}.PrjPcb"))) {
-        return Err("Введите имя проекта, допустимое для файла в Windows и Linux.".into());
+pub fn remove_project_specific_defaults(defaults: &mut HashMap<String, String>) {
+    for field in fields().into_iter().flat_map(|group| group.fields) {
+        if field.project_specific {
+            defaults.remove(&field.key);
+        }
     }
-    project_parameters(name, values)?;
-    Ok(())
+}
+
+pub fn validate_defaults(values: &HashMap<String, String>) -> Result<(), String> {
+    project_parameters("", values).map(|_| ())
 }
 
 #[derive(Deserialize)]

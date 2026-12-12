@@ -14,9 +14,13 @@ let settingsCatalogs = new Map();
 let settingsBusy = false;
 let settingsLoadError = "";
 
+function allowsProjectDefault(field) {
+  return !field.readOnly && !field.projectSpecific;
+}
+
 function projectFieldDefault(field) {
   const defaults = userSettings.projectDefaults;
-  return !field.readOnly && Object.hasOwn(defaults, field.key)
+  return allowsProjectDefault(field) && Object.hasOwn(defaults, field.key)
     ? defaults[field.key] : field.defaultValue ?? "";
 }
 
@@ -69,10 +73,13 @@ function renderDefaultFields() {
     container.append(element("p", "module-error", "Не удалось загрузить список полей проекта."));
   }
   for (const group of projectFieldGroups) {
-    const fields = group.fields.filter((field) => !field.readOnly);
+    const fields = group.fields.filter(allowsProjectDefault);
     if (!fields.length) continue;
-    const section = element("fieldset", "settings-field-group");
-    section.append(element("legend", "", group.label));
+    const expanded = group.showDefaultsExpanded;
+    const section = element(expanded ? "fieldset" : "details", "settings-field-group");
+    section.append(element(expanded ? "legend" : "summary", "", group.label));
+    // Поля свёрнутых групп тоже участвуют в сохранении и сбросе значений.
+    const grid = element("div", "settings-field-grid");
     for (const field of fields) {
       const label = element("label", "", field.label);
       const input = element("input");
@@ -82,10 +89,10 @@ function renderDefaultFields() {
       input.dataset.defaultValue = field.defaultValue ?? "";
       input.placeholder = field.example ?? "";
       input.autocomplete = "off";
-      if (field.key === "p_Name") input.maxLength = 248;
       label.append(input);
-      section.append(label);
+      grid.append(label);
     }
+    section.append(grid);
     container.append(section);
   }
 }

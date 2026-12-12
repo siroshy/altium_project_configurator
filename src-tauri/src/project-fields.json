@@ -3,14 +3,15 @@
     "label": "Проект",
     "primary": true,
     "fields": [
-      {"key": "p_Name", "label": "Название проекта", "example": "Project"},
-      {"key": "p_Revision", "label": "Ревизия", "defaultValue": "A"},
-      {"key": "p_Version", "label": "Версия", "defaultValue": "1"}
+      {"key": "p_Name", "label": "Название проекта", "example": "Project", "projectSpecific": true},
+      {"key": "p_Revision", "label": "Ревизия", "defaultValue": "A", "projectSpecific": true},
+      {"key": "p_Version", "label": "Версия", "defaultValue": "1", "projectSpecific": true}
     ]
   },
   {
     "label": "Ответственные",
     "primary": true,
+    "showDefaultsExpanded": true,
     "fields": [
       {"key": "s_Developer", "label": "Разработчик"},
       {"key": "s_Inspector", "label": "Проверивший проект"},
@@ -22,12 +23,12 @@
   {
     "label": "Обозначения и описание",
     "fields": [
-      {"key": "p_Code", "label": "Децимальный номер проекта в сборе", "example": "СБНВ.******.***"},
-      {"key": "p_CodePCB", "label": "Децимальный номер печатной платы", "example": "СБНВ.758727.***"},
-      {"key": "s_Name1", "label": "Описание проекта, строка 1"},
-      {"key": "s_Name2", "label": "Описание проекта, строка 2"},
-      {"key": "s_DateDeveloped", "label": "Дата разработки", "example": "05.25"},
-      {"key": "s_HelpNumber", "label": "Вспомогательный номер"}
+      {"key": "p_Code", "label": "Децимальный номер проекта в сборе", "example": "СБНВ.******.***", "projectSpecific": true},
+      {"key": "p_CodePCB", "label": "Децимальный номер печатной платы", "example": "СБНВ.758727.***", "projectSpecific": true},
+      {"key": "s_Name1", "label": "Описание проекта, строка 1", "projectSpecific": true},
+      {"key": "s_Name2", "label": "Описание проекта, строка 2", "projectSpecific": true},
+      {"key": "s_DateDeveloped", "label": "Дата разработки", "example": "05.25", "projectSpecific": true},
+      {"key": "s_HelpNumber", "label": "Вспомогательный номер", "projectSpecific": true}
     ]
   },
   {
@@ -48,8 +49,8 @@
       {"key": "s_PCB_FoilThickness", "label": "Толщина фольги", "example": "18"},
       {"key": "s_PCB_ColorMask", "label": "Цвет паяльной маски", "example": "зелёный"},
       {"key": "s_PCB_ColorText", "label": "Цвет шелкографии", "example": "белый"},
-      {"key": "s_WeightAll", "label": "Вес платы в сборе"},
-      {"key": "s_WeightPCB", "label": "Вес печатной платы"}
+      {"key": "s_WeightAll", "label": "Вес платы в сборе", "projectSpecific": true},
+      {"key": "s_WeightPCB", "label": "Вес печатной платы", "projectSpecific": true}
     ]
   },
   {

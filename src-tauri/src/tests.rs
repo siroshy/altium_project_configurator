@@ -305,7 +305,7 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
         "projectDirectory": workspace.path(),
         "catalogs": [workspace.path().join("Каталог.json")],
         "cacheModules": true,
-        "projectDefaults": {"s_Developer": "Иванов И. И.", "p_Revision": ""}
+        "projectDefaults": {"s_Developer": "Иванов И. И.", "s_PCB_Thickness": ""}
     });
     let settings: UserSettings = serde_json::from_value(preferences.clone()).unwrap();
     settings.save(&directory).unwrap();
@@ -318,6 +318,51 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
         serde_json::to_value(UserSettings::load(&directory).unwrap()).unwrap(),
         preferences
     );
+}
+
+#[test]
+fn drops_legacy_project_specific_defaults_and_keeps_reusable_values() {
+    let workspace = tempfile::tempdir().unwrap();
+    let settings_path = workspace.path().join("settings.json");
+    let reusable = json!({
+        "s_Developer": "Иванов И. И.",
+        "s_NamePCB1": "=s_Name2",
+        "s_PCB_Thickness": "1.5"
+    });
+    let mut legacy_defaults = reusable.clone();
+    for key in [
+        "p_Name",
+        "p_Revision",
+        "p_Version",
+        "p_Code",
+        "p_CodePCB",
+        "s_Name1",
+        "s_Name2",
+        "s_DateDeveloped",
+        "s_HelpNumber",
+        "s_WeightAll",
+        "s_WeightPCB",
+    ] {
+        legacy_defaults[key] = json!("Устаревшее значение");
+    }
+    let legacy_settings = json!({"projectDefaults": legacy_defaults});
+    fs::write(&settings_path, legacy_settings.to_string()).unwrap();
+
+    let loaded = UserSettings::load(workspace.path()).unwrap();
+    assert_eq!(
+        serde_json::to_value(loaded).unwrap()["projectDefaults"],
+        reusable
+    );
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&fs::read(&settings_path).unwrap()).unwrap(),
+        legacy_settings
+    );
+
+    let submitted: UserSettings = serde_json::from_value(legacy_settings).unwrap();
+    submitted.save(workspace.path()).unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_slice(&fs::read(settings_path).unwrap()).unwrap();
+    assert_eq!(saved["projectDefaults"], reusable);
 }
 
 #[test]

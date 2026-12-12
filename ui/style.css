@@ -447,16 +447,23 @@ label { font-weight: 500; }
 #settings-project .hint, .settings-footer .hint { margin: 0; }
 .settings-field-group {
   --control-height: var(--compact-control-height);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 14px;
   min-width: 0;
   margin: 10px 0 0;
-  padding: 12px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-.settings-field-group legend { padding-inline: 6px; color: var(--heading); font-weight: 600; }
+.settings-field-group legend, .settings-field-group summary { color: var(--heading); font-weight: 600; }
+.settings-field-group legend { margin-inline-start: 12px; padding-inline: 6px; }
+.settings-field-group summary { padding: 8px 12px; cursor: pointer; }
+.settings-field-group summary:hover { color: var(--accent); }
+.settings-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px;
+}
+.settings-field-group[open] .settings-field-grid { border-top: 1px solid var(--line); }
 .settings-field-group label { display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; }
 .settings-field-group input { width: 100%; margin-top: 4px; }
 .settings-footer { border-top: 1px solid var(--line); }
@@ -485,7 +492,7 @@ label { font-weight: 500; }
   .brand { font-size: 16px; line-height: 1.2; }
   .masthead-inner { min-height: 60px; gap: 8px; }
   .brand-mark { width: 29px; height: 29px; }
-  .settings-appearance, .settings-field-group { grid-template-columns: minmax(0, 1fr); }
+  .settings-appearance, .settings-field-grid { grid-template-columns: minmax(0, 1fr); }
   .settings-cache, .settings-catalog, .settings-footer { flex-wrap: wrap; }
   .settings-footer .stage-actions { margin-inline-start: auto; }
 }

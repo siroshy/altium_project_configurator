@@ -1,8 +1,9 @@
 use crate::{
     appearance::{is_hex_color, AppearanceSettings},
+    project,
     storage::write_json,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{
     collections::HashMap,
     fs,
@@ -31,7 +32,21 @@ pub struct UserSettings {
     project_directory: Option<PathBuf>,
     pub catalogs: Vec<String>,
     cache_modules: bool,
+    #[serde(deserialize_with = "deserialize_project_defaults")]
     project_defaults: HashMap<String, String>,
+}
+
+fn deserialize_project_defaults<'de, D>(
+    deserializer: D,
+) -> Result<HashMap<String, String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let mut defaults = HashMap::deserialize(deserializer)?;
+    // Удаляем устаревшие подстановки и при чтении файла, и при получении настроек из интерфейса.
+    // Файл на диске переписывается только при явном сохранении настроек.
+    project::remove_project_specific_defaults(&mut defaults);
+    Ok(defaults)
 }
 
 impl UserSettings {
@@ -63,7 +78,7 @@ impl UserSettings {
         {
             return Err("Укажите абсолютный путь к папке проектов.".into());
         }
-        crate::project::validate_defaults(&self.project_defaults)?;
+        project::validate_defaults(&self.project_defaults)?;
         write_json(directory.join("settings.json").as_path(), self)
             .map_err(|error| format!("Не удалось сохранить настройки. {error}"))
     }
