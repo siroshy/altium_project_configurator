@@ -1,7 +1,8 @@
 "use strict";
 
-// Предзаполнение полей Git на вкладке «Сохранение».
-const projectRepositoryDefaults = Object.freeze({
+// Встроенные значения для профилей, в которых ещё нет настроек Git.
+const builtInProjectGitDefaults = Object.freeze({
+  action: "empty",
   mainBranch: "main",
   developmentBranch: "dev",
   templateCommitMessage: "Внесение шаблона",
@@ -14,15 +15,31 @@ const projectGitAction = $("project-git-action");
 const mainBranch = $("project-main-branch");
 const developmentBranch = $("project-development-branch");
 const templateCommitMessage = $("project-template-commit-message");
+const projectGitFields = {
+  action: projectGitAction,
+  mainBranch,
+  developmentBranch,
+  templateCommitMessage,
+};
+const editedProjectGitFields = new Set();
 const gitActionHints = {
   empty: "Создаётся репозиторий без коммитов.",
   readme: "В коммит Init войдёт только README.md с названием проекта.",
   development: "После коммита Init программа переключится на рабочую ветку и запишет файлы проекта отдельным коммитом.",
 };
 let originCheckSequence = 0;
-mainBranch.value = projectRepositoryDefaults.mainBranch;
-developmentBranch.value = projectRepositoryDefaults.developmentBranch;
-templateCommitMessage.value = projectRepositoryDefaults.templateCommitMessage;
+
+function projectGitDefault(field, gitSettings) {
+  return gitSettings?.[field] ?? builtInProjectGitDefaults[field];
+}
+
+function applyProjectGitDefaults(gitSettings) {
+  // Обновление настроек не должно затирать ручные правки в черновике проекта.
+  for (const [field, input] of Object.entries(projectGitFields)) {
+    if (!editedProjectGitFields.has(input)) input.value = projectGitDefault(field, gitSettings);
+  }
+  updateProjectGitAction();
+}
 
 function projectRepositoryRequest() {
   const action = projectGitAction.value;
@@ -57,22 +74,29 @@ function setProjectRepositoryBusy(busy) {
   repositoryControls.disabled = busy;
 }
 
-projectGitAction.addEventListener("change", () => {
+function updateProjectGitAction() {
   const usesDevelopmentBranch = projectGitAction.value === "development";
   developmentBranch.disabled = !usesDevelopmentBranch;
   templateCommitMessage.disabled = !usesDevelopmentBranch;
   $("project-git-action-hint").textContent = gitActionHints[projectGitAction.value];
-  setStatus("save");
-});
+}
+
+// «Сохранение» может открыться до окончания загрузки настроек пользователя.
+applyProjectGitDefaults();
+for (const input of Object.values(projectGitFields)) {
+  const event = input === projectGitAction ? "change" : "input";
+  input.addEventListener(event, () => {
+    editedProjectGitFields.add(input);
+    setStatus("save");
+  });
+}
+projectGitAction.addEventListener("change", updateProjectGitAction);
 projectOrigin.addEventListener("input", () => {
   // Пока идёт проверка, пользователь может заменить адрес. Ответ на запрос
   // к старому origin больше не должен появляться рядом с новым адресом.
   resetProjectOriginCheck();
   setStatus("save");
 });
-for (const input of [mainBranch, developmentBranch, templateCommitMessage]) {
-  input.addEventListener("input", () => setStatus("save"));
-}
 verifyOriginButton.addEventListener("click", async () => {
   const origin = projectOrigin.value.trim();
   if (!origin) return;

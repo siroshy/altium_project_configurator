@@ -136,7 +136,7 @@
             <button type="button" class="secondary" id="pick-destination">Выбрать</button>
           </div>
           <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
-          <fieldset id="project-repository" class="project-repository">
+          <fieldset id="project-repository" class="project-repository repository-fields">
             <legend>Инициализация репозитория Git</legend>
             <label for="project-origin">Адрес origin</label>
             <div class="input-with-button">
@@ -197,6 +197,7 @@
           <button type="button" role="tab" id="settings-tab-places" aria-controls="settings-places" data-settings-tab>Места</button>
           <button type="button" role="tab" id="settings-tab-catalogs" aria-controls="settings-catalogs" data-settings-tab>Каталоги</button>
           <button type="button" role="tab" id="settings-tab-project" aria-controls="settings-project" data-settings-tab>Поля проекта</button>
+          <button type="button" role="tab" id="settings-tab-git" aria-controls="settings-git" data-settings-tab>Git</button>
         </div>
       </nav>
       <fieldset id="settings-content" class="settings-content">
@@ -256,6 +257,23 @@
             <button type="button" class="text-button" id="reset-project-defaults">Сбросить значения</button>
           </div>
           <div id="settings-project-fields"></div>
+        </section>
+        <section id="settings-git" class="repository-fields" role="tabpanel" aria-labelledby="settings-tab-git" hidden>
+          <p class="hint">Эти значения подставляются на вкладке «Сохранение» при создании проекта.</p>
+          <label for="settings-git-action">Действие после инициализации
+            <select id="settings-git-action"></select>
+          </label>
+          <div class="repository-branches">
+            <label for="settings-git-main-branch">Основная ветка
+              <input type="text" id="settings-git-main-branch" spellcheck="false" autocomplete="off">
+            </label>
+            <label for="settings-git-development-branch">Рабочая ветка
+              <input type="text" id="settings-git-development-branch" spellcheck="false" autocomplete="off">
+            </label>
+          </div>
+          <label class="repository-commit" for="settings-git-template-commit-message">Сообщение второго коммита
+            <input type="text" id="settings-git-template-commit-message" autocomplete="off">
+          </label>
         </section>
       </fieldset>
       <footer class="settings-footer">

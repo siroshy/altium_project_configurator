@@ -2,6 +2,14 @@
 
 const settingsTabs = [...document.querySelectorAll("[data-settings-tab]")];
 const settingsDialog = $("settings-dialog");
+const settingsGitFields = {
+  action: $("settings-git-action"),
+  mainBranch: $("settings-git-main-branch"),
+  developmentBranch: $("settings-git-development-branch"),
+  templateCommitMessage: $("settings-git-template-commit-message"),
+};
+// Поддерживаем один список действий для настроек и формы сохранения проекта.
+settingsGitFields.action.replaceChildren(...Array.from(projectGitAction.options, (option) => option.cloneNode(true)));
 let userSettings = {
   theme: "dark",
   projectDirectory: null,
@@ -16,6 +24,19 @@ let settingsLoadError = "";
 
 function allowsProjectDefault(field) {
   return !field.readOnly && !field.projectSpecific;
+}
+
+function renderGitSettings() {
+  for (const [field, input] of Object.entries(settingsGitFields)) {
+    input.value = projectGitDefault(field, userSettings.git);
+  }
+}
+
+function gitSettingsForSave() {
+  // Очистка поля возвращает встроенное значение при автоподстановке.
+  return Object.fromEntries(Object.entries(settingsGitFields).map(([field, input]) => [
+    field, input.value.trim() || null,
+  ]));
 }
 
 function projectFieldDefault(field) {
@@ -144,6 +165,7 @@ $("open-settings").addEventListener("click", () => {
   $("settings-content").scrollTop = 0;
   renderSettingsCatalogs();
   renderDefaultFields();
+  renderGitSettings();
   setSettingsStatus(settingsLoadError, settingsLoadError ? "error" : "");
   clearNavigationHover();
   settingsDialog.showModal();
@@ -216,6 +238,7 @@ $("settings-form").addEventListener("submit", async (event) => {
     cacheModules: $("settings-cache").checked,
     catalogs: [...settingsCatalogs.keys()],
     projectDefaults: defaults,
+    git: gitSettingsForSave(),
   };
   setSettingsBusy(true);
   setSettingsStatus();
@@ -227,6 +250,7 @@ $("settings-form").addEventListener("submit", async (event) => {
     settingsLoadError = "";
     if (!destinationEdited) destination = settings.projectDirectory ?? "";
     updateProjectDefaults();
+    applyProjectGitDefaults(settings.git);
     syncCatalogs(new Map([...settingsCatalogs.values()].map(({ contents, ...catalog }) => [catalog.id, catalog])));
     setStatus("save");
     renderSummary();
@@ -251,6 +275,7 @@ async function initializeSettings() {
   }
   applySavedAppearance(userSettings);
   if (!destinationEdited) destination = userSettings.projectDirectory ?? "";
+  applyProjectGitDefaults(userSettings.git);
   if (fields.status === "fulfilled") {
     projectFieldGroups = fields.value;
     renderProjectFields(projectFieldGroups);

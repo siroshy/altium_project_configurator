@@ -4,6 +4,7 @@ mod appearance;
 mod catalog;
 mod existing_project;
 mod git;
+mod git_settings;
 mod module_cache;
 mod project;
 mod project_repository;

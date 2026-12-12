@@ -258,8 +258,9 @@ label { font-weight: 500; }
   border-radius: var(--radius);
 }
 .project-repository legend { padding-inline: 5px; color: var(--heading); font-weight: 600; }
-.project-repository :is(.repository-action, .repository-commit) { margin-top: 12px; }
-.project-repository select, .project-repository label input { display: block; width: 100%; margin-top: 6px; }
+.repository-fields label { display: block; }
+.repository-fields :is(.repository-action, .repository-commit) { margin-top: 12px; }
+.repository-fields select, .repository-fields label input { display: block; width: 100%; margin-top: 6px; }
 .repository-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .repository-branches label { margin-bottom: 0; }
 #project-origin-status[data-kind="error"] { color: var(--error); white-space: pre-line; }
@@ -433,7 +434,7 @@ label { font-weight: 500; }
 }
 .settings-tabs { overflow-x: auto; }
 .settings-tabs > div { display: flex; gap: clamp(13px, 4vw, 26px); }
-.settings-tabs button { padding-inline: 6px; }
+.settings-tabs button { flex: none; padding-inline: 6px; white-space: nowrap; }
 .settings-content {
   min-width: 0;
   margin: 0;
@@ -444,6 +445,7 @@ label { font-weight: 500; }
 }
 .settings-appearance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .settings-appearance select { display: block; width: 100%; margin-top: 6px; }
+#settings-git > .hint:first-child { margin: 0 0 12px; }
 .settings-palette {
   min-width: 0;
   margin: 18px 0 0;

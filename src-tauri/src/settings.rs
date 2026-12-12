@@ -1,5 +1,6 @@
 use crate::{
     appearance::{is_hex_color, AppearanceSettings},
+    git_settings::GitSettings,
     project,
     storage::write_json,
 };
@@ -34,6 +35,8 @@ pub struct UserSettings {
     cache_modules: bool,
     #[serde(deserialize_with = "deserialize_project_defaults")]
     project_defaults: HashMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    git: Option<GitSettings>,
 }
 
 fn deserialize_project_defaults<'de, D>(

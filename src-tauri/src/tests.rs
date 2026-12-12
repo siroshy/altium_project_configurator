@@ -554,6 +554,7 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
     let defaults = serde_json::to_value(UserSettings::load(&directory).unwrap()).unwrap();
     assert_eq!(defaults["theme"], "dark");
     assert_eq!(defaults["cacheModules"], false);
+    assert!(defaults.get("git").is_none());
 
     let preferences = json!({
         "theme": "light",
@@ -561,7 +562,13 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
         "projectDirectory": workspace.path(),
         "catalogs": [workspace.path().join("Каталог.json")],
         "cacheModules": true,
-        "projectDefaults": {"s_Developer": "Иванов И. И.", "s_PCB_Thickness": ""}
+        "projectDefaults": {"s_Developer": "Иванов И. И.", "s_PCB_Thickness": ""},
+        "git": {
+            "action": "development",
+            "mainBranch": "stable",
+            "developmentBranch": "work",
+            "templateCommitMessage": "Добавить файлы проекта"
+        }
     });
     let settings: UserSettings = serde_json::from_value(preferences.clone()).unwrap();
     settings.save(&directory).unwrap();
@@ -605,10 +612,9 @@ fn drops_legacy_project_specific_defaults_and_keeps_reusable_values() {
     fs::write(&settings_path, legacy_settings.to_string()).unwrap();
 
     let loaded = UserSettings::load(workspace.path()).unwrap();
-    assert_eq!(
-        serde_json::to_value(loaded).unwrap()["projectDefaults"],
-        reusable
-    );
+    let loaded = serde_json::to_value(loaded).unwrap();
+    assert_eq!(loaded["projectDefaults"], reusable);
+    assert!(loaded.get("git").is_none());
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&fs::read(&settings_path).unwrap()).unwrap(),
         legacy_settings
