@@ -259,10 +259,7 @@ $("settings-form").addEventListener("submit", async (event) => {
       .filter((catalog) => catalog.contents !== undefined).map((catalog) => catalog.contents);
     await invoke("save_settings", { settings, catalogImports });
     userSettings = settings;
-    if (settingsLoadError) {
-      settingsLoadError = "";
-      setStatus("home");
-    }
+    settingsLoadError = "";
     if (!destinationEdited) destination = settings.projectDirectory ?? "";
     updateProjectDefaults();
     syncCatalogs(new Map([...settingsCatalogs.values()].map(({ contents, ...catalog }) => [catalog.id, catalog])));
@@ -284,7 +281,6 @@ async function initializeSettings() {
     sources = settings.value.catalogs;
   } else {
     settingsLoadError = String(settings.reason);
-    setStatus("home", settingsLoadError, "error");
   }
   setAppearance(userSettings.theme, userSettings.accent);
   if (!destinationEdited) destination = userSettings.projectDirectory ?? "";

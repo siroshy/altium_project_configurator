@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Altium Project Configurator</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="project-modes.css">
   <script defer src="app.js"></script>
   <script defer src="settings.js"></script>
+  <script defer src="project-modes.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -18,22 +20,44 @@
     </div>
   </header>
 
-  <nav class="main-nav" aria-label="Этапы конструктора">
-    <div class="shell" role="tablist" aria-orientation="horizontal">
-      <button type="button" id="tab-home" role="tab" aria-controls="home" data-tab="home">Домашняя</button>
-      <button type="button" id="tab-project" role="tab" aria-controls="project" data-tab="project">Параметры проекта</button>
-      <button type="button" id="tab-catalog" role="tab" aria-controls="catalog" data-tab="catalog">Сборка из каталога</button>
-      <button type="button" id="tab-save" role="tab" aria-controls="save" data-tab="save">Сохранение</button>
+  <nav class="main-nav" id="project-navigation" aria-label="Навигация по проекту" hidden>
+    <div class="shell project-navigation-inner">
+      <button type="button" class="project-home-button" id="show-home"><span aria-hidden="true">←</span> Главная</button>
+      <div id="creation-tabs" role="tablist" aria-label="Создание проекта" hidden>
+        <button type="button" id="tab-project" role="tab" aria-controls="project" data-tab="project">Параметры проекта</button>
+        <button type="button" id="tab-catalog" role="tab" aria-controls="catalog" data-tab="catalog">Сборка из каталога</button>
+        <button type="button" id="tab-save" role="tab" aria-controls="save" data-tab="save">Сохранение</button>
+      </div>
+      <div id="existing-project-tabs" role="tablist" aria-label="Открытый проект" hidden>
+        <button type="button" id="tab-overview" role="tab" aria-controls="project-overview">Обзор проекта</button>
+      </div>
     </div>
   </nav>
 
   <main class="workspace" id="workspace">
-    <section class="shell" id="home" role="tabpanel" aria-labelledby="tab-home">
-      <p class="home-intro">Выберите версии схемных листов и шаблон платы из подключённых каталогов. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
-      <figure class="board-feature">
-        <img src="assets/default-pcb.png" alt="Предпросмотр стандартной двухслойной платы">
-        <figcaption>Стандартная плата <code data-default-tag>0.0.1</code></figcaption>
-      </figure>
+    <section class="shell project-launch" id="home" aria-labelledby="home-title">
+      <div class="project-launch-content">
+        <h1 id="home-title">Проекты Altium</h1>
+        <div class="project-launch-actions">
+          <button type="button" class="project-launch-button project-launch-create" id="create-project">
+            <span class="project-launch-icon" aria-hidden="true"><span class="project-icon-plus"></span></span>
+            Создать проект
+          </button>
+          <button type="button" class="project-launch-button" id="open-project">
+            <span class="project-launch-icon" aria-hidden="true"><span class="project-icon-folder"></span></span>
+            Открыть проект
+          </button>
+        </div>
+        <p class="project-launch-status" id="project-open-status" role="status" aria-atomic="true"></p>
+      </div>
+    </section>
+
+    <section class="shell" id="project-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+      <h1 class="project-overview-title" id="opened-project-name"></h1>
+      <dl class="project-overview-details">
+        <dt>Путь к файлу</dt>
+        <dd><code id="opened-project-path"></code></dd>
+      </dl>
     </section>
 
     <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
@@ -93,6 +117,10 @@
         <aside class="selection">
           <h2>Состав проекта</h2>
           <div id="selection" class="selection-list"></div>
+          <details class="board-feature" id="default-board-preview" data-default-tag="0.0.1">
+            <summary>Предпросмотр стандартной платы</summary>
+            <img src="assets/default-pcb.png" alt="Стандартная двухслойная плата" loading="lazy">
+          </details>
         </aside>
       </div>
     </section>
@@ -115,12 +143,12 @@
     </section>
   </main>
 
-  <footer class="stage-bar">
+  <footer class="stage-bar" id="creation-stage-bar" hidden>
     <div class="shell stage-bar-inner">
       <p class="stage-status" id="stage-status" role="status" aria-atomic="true"></p>
       <nav class="stage-actions" aria-label="Этапы проекта">
         <button type="button" class="secondary" id="step-back" hidden>← Назад</button>
-        <button type="button" class="primary" id="step-next">К параметрам проекта →</button>
+        <button type="button" class="primary" id="step-next">К каталогу →</button>
         <button type="button" class="primary" id="build-project" hidden>Собрать проект</button>
       </nav>
     </div>

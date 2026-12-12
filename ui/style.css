@@ -132,9 +132,11 @@ label { font-weight: 500; }
   overflow-x: auto;
   border-bottom: 1px solid var(--line);
 }
-.main-nav [role="tablist"] {
+.project-navigation-inner, .main-nav [role="tablist"] {
   display: flex;
   gap: clamp(14px, 2.4vw, 28px);
+}
+.project-navigation-inner {
   width: max-content;
   min-width: min(100%, 1260px);
 }
@@ -155,6 +157,10 @@ label { font-weight: 500; }
   color: var(--accent);
 }
 .main-nav button:focus-visible { outline-offset: -2px; }
+.main-nav .project-home-button {
+  padding-inline-end: clamp(14px, 2.4vw, 28px);
+  border-inline-end: 1px solid var(--line);
+}
 
 .workspace {
   grid-area: workspace;
@@ -183,18 +189,16 @@ label { font-weight: 500; }
 .stage-actions button { white-space: nowrap; }
 
 .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.home-intro { max-width: 64ch; margin-bottom: var(--space); }
-.home-intro code { white-space: nowrap; }
-.board-feature { max-width: 470px; }
+.board-feature { margin-top: .75rem; }
+.board-feature summary { color: var(--accent); cursor: pointer; font-size: .8125rem; }
 .board-feature img {
   display: block;
   max-width: 100%;
   max-height: 300px;
+  margin-top: .5rem;
   object-fit: contain;
   border-radius: var(--radius);
 }
-.board-feature figcaption { margin-top: .5rem; color: var(--quiet); font-size: .875rem; }
-.board-feature code { margin-inline-start: .4rem; }
 
 .hint, .muted { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .hint { margin-top: 10px; }

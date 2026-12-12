@@ -9,11 +9,10 @@ const repositories = new Map();
 const tagLoads = [];
 const stageMessages = new Map();
 const nextLabels = {
-  home: "К параметрам проекта →",
   project: "К каталогу →",
   catalog: "К сохранению →",
 };
-let activeTab = "home";
+let activeTab = null;
 let loading = 0;
 let refreshing = false;
 let visibleCatalogCount = 0;
@@ -21,7 +20,8 @@ let visibleRepositories = new Set();
 let destination = "";
 let destinationEdited = false;
 const editedProjectFields = new Set();
-let defaultTag = document.querySelector("[data-default-tag]").textContent;
+const defaultBoardPreview = $("default-board-preview");
+let defaultTag = defaultBoardPreview.dataset.defaultTag;
 
 function invoke(command, args) {
   const tauri = window.__TAURI__?.core;
@@ -46,9 +46,9 @@ function showTab(id, focus = false) {
   if (activeTab !== id) $("workspace").scrollTop = 0;
   if (id !== "catalog") $("catalog-filter").open = false;
   activeTab = id;
-  activateTabs(tabs, $(`tab-${id}`), focus);
-  $("step-back").hidden = id === "home";
-  $("step-next").hidden = id === "save";
+  activateTabs(tabs, id ? $(`tab-${id}`) : null, focus);
+  $("step-back").hidden = !id || id === "project";
+  $("step-next").hidden = !id || id === "save";
   $("step-next").textContent = nextLabels[id] ?? "";
   $("build-project").hidden = id !== "save";
   renderStatus();
@@ -136,7 +136,7 @@ function stageContext() {
       if (!destination) return "Выберите папку, в которой будет создан проект.";
       return `Папка проекта: ${$("destination-preview").textContent}`;
     default:
-      return name ? `Открыт проект «${name}»` : "Укажите параметры проекта, чтобы начать сборку.";
+      return "";
   }
 }
 
@@ -178,6 +178,8 @@ function updateCatalogVisibility() {
 function syncCatalogs(sources) {
   catalogs.clear();
   for (const catalog of sources.values()) catalogs.set(catalog.id, catalog);
+  // Настройки каталогов доступны на главной, а версии модулей загружаются в режиме создания.
+  if (!activeTab) return;
   for (const id of hiddenCatalogs) {
     if (!catalogs.has(id)) hiddenCatalogs.delete(id);
   }
@@ -439,6 +441,7 @@ function renderSummary() {
   const name = projectName();
   const selected = selectedModules();
   const board = selected.some((repo) => repo.preview.metadata.type === "pcb");
+  defaultBoardPreview.hidden = board;
   const list = $("selection");
   const summary = $("save-summary");
   list.replaceChildren();
@@ -600,7 +603,7 @@ $("toggle-parameters").addEventListener("click", (event) => {
   event.currentTarget.setAttribute("aria-expanded", String(!extra.hidden));
 });
 $("module-search").addEventListener("input", filterModules);
-showTab("home");
+showTab(null);
 activateTabs(moduleTabs, $("module-tab-pcb"), false);
 renderCatalogs();
 filterModules();
@@ -608,7 +611,6 @@ renderSummary();
 if (window.__TAURI__) {
   invoke("default_board_tag").then((tag) => {
     defaultTag = tag;
-    document.querySelector("[data-default-tag]").textContent = tag;
     renderSummary();
   }).catch((error) => console.error(error));
 }
