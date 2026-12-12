@@ -20,7 +20,6 @@ let visibleCatalogCount = 0;
 let visibleRepositories = new Set();
 let destination = "";
 let destinationEdited = false;
-const editedProjectFields = new Set();
 const boardRequiredMessage = "Выберите плату на вкладке «Сборка из каталога» перед сборкой проекта.";
 
 function invoke(command, args) {
@@ -98,7 +97,9 @@ function setStatus(stage, text = "", kind = "") {
 }
 
 function renderStatus() {
-  const { text, kind } = stageMessages.get(activeTab) ?? { text: stageContext(), kind: "" };
+  const fieldHelp = activeTab === "project" && projectParameterHelp();
+  const { text, kind } = stageMessages.get(activeTab)
+    ?? (fieldHelp ? { text: fieldHelp, kind: "field-help" } : { text: stageContext(), kind: "" });
   const status = $("stage-status");
   const line = text.replace(/[\r\n]+/g, " ").trim();
   if (status.textContent !== line) status.textContent = line;
@@ -484,59 +485,6 @@ function projectName() {
   return $("project-name")?.value.trim() || "";
 }
 
-function renderProjectFields(groups) {
-  for (const group of groups) {
-    const body = $(group.primary ? "primary-parameters" : "extra-parameters");
-    const heading = element("tr", "parameter-group");
-    const name = element("th", "", group.label);
-    name.colSpan = 3;
-    heading.append(name);
-    body.append(heading);
-    for (const field of group.fields) {
-      const row = element("tr", "parameter-row");
-      const title = element("th");
-      title.scope = "row";
-      const label = element("label", "", field.label);
-      const key = element("td", "parameter-key");
-      const value = element("td");
-      const input = element("input");
-      input.type = "text";
-      input.name = field.key;
-      input.id = field.key === "p_Name" ? "project-name" : `field-${field.key}`;
-      input.value = projectFieldDefault(field);
-      input.placeholder = field.example ?? "";
-      input.autocomplete = "off";
-      input.readOnly = field.readOnly;
-      if (field.key === "p_Name") {
-        input.maxLength = 248;
-        input.required = true;
-      }
-      label.htmlFor = input.id;
-      title.append(label);
-      key.append(element("code", "", field.key));
-      value.append(input);
-      row.append(title, key, value);
-      body.append(row);
-    }
-  }
-  // Схема задаёт порядок записи параметров в .PrjPcb. В форме показываем дату
-  // в группе «Проект», сразу после версии и до раздела «Ответственные».
-  const projectVersionRow = $("field-p_Version")?.closest("tr");
-  const developmentDateRow = $("field-s_DateDeveloped")?.closest("tr");
-  if (projectVersionRow && developmentDateRow) projectVersionRow.after(developmentDateRow);
-
-  document.querySelector(".project-parameters").hidden = false;
-  renderSummary();
-}
-
-function updateProjectDefaults() {
-  for (const field of projectFieldGroups.flatMap((group) => group.fields)) {
-    if (field.readOnly || editedProjectFields.has(field.key)) continue;
-    const input = $(field.key === "p_Name" ? "project-name" : `field-${field.key}`);
-    input.value = projectFieldDefault(field);
-  }
-}
-
 function addLine(target, name, detail, remove) {
   const line = element("div", "selection-line");
   const body = element("div");
@@ -611,23 +559,8 @@ $("build-project").addEventListener("click", async (event) => {
   }
 });
 
-$("project-form").addEventListener("input", (event) => {
-  editedProjectFields.add(event.target.name);
-  setStatus("save");
-  if (event.target.id === "project-name") renderSummary();
-  else if (activeTab === "project") renderStatus();
-});
-$("project-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  moveStage(1);
-});
 $("step-back").addEventListener("click", () => moveStage(-1));
 $("step-next").addEventListener("click", () => moveStage(1));
-$("toggle-parameters").addEventListener("click", (event) => {
-  const extra = $("extra-parameters");
-  extra.hidden = !extra.hidden;
-  event.currentTarget.setAttribute("aria-expanded", String(!extra.hidden));
-});
 $("module-search").addEventListener("input", filterModules);
 showTab(null);
 activateTabs(moduleTabs, $("module-tab-pcb"), false);

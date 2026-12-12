@@ -243,7 +243,7 @@ fn preserves_existing_project_and_rejects_a_moved_tag() {
 }
 
 #[test]
-fn omits_template_version_and_its_group_from_the_project_fields_command() {
+fn project_fields_command_returns_visible_fields_with_help() {
     let groups = serde_json::to_value(crate::project_fields()).unwrap();
     let groups = groups.as_array().unwrap();
     assert!(!groups.is_empty());
@@ -253,6 +253,9 @@ fn omits_template_version_and_its_group_from_the_project_fields_command() {
         assert!(fields
             .iter()
             .all(|field| field["key"] != "t_TemplateVersion"));
+        assert!(fields.iter().all(|field| field["help"]
+            .as_str()
+            .is_some_and(|help| !help.trim().is_empty())));
     }
 }
 

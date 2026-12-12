@@ -193,6 +193,7 @@ label { font-weight: 500; }
 }
 .stage-status[data-kind="error"], .module-error, #settings-status[data-kind="error"] { color: var(--error); }
 .stage-status[data-kind="success"], #settings-status[data-kind="success"] { color: var(--accent); }
+.stage-status[data-kind="field-help"] { white-space: normal; overflow-wrap: anywhere; }
 .stage-actions { display: flex; flex: none; align-items: center; gap: 8px; }
 .stage-actions button { white-space: nowrap; }
 
@@ -201,7 +202,8 @@ label { font-weight: 500; }
 .hint, .muted { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .hint { margin-top: 10px; }
 .hint code { margin-inline-start: 5px; }
-.parameter-toolbar { margin-bottom: .5rem; }
+.parameter-toolbar { margin-top: .5rem; }
+.parameter-toolbar, .parameter-filename { padding-inline: clamp(8px, 1.3vw, 18px); }
 #toggle-parameters { padding-inline-start: 0; }
 .parameter-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .parameter-table th, .parameter-table td {
@@ -210,21 +212,29 @@ label { font-weight: 500; }
   text-align: start;
 }
 .parameter-table thead th { padding-block: .6rem; border-bottom-width: 2px; color: var(--heading); font-weight: 600; }
-.parameter-table thead th:nth-child(2) { width: 25%; }
-.parameter-table thead th:nth-child(3) { width: 39%; }
+.parameter-table thead th:last-child { width: 45%; }
 .parameter-table .parameter-group th {
   padding-block: .5rem;
   color: var(--heading);
   font-size: .875rem;
 }
-.parameter-row label { font-weight: 500; }
+.parameter-row label { display: block; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .parameter-row { --control-height: var(--compact-control-height); }
 .parameter-row input { width: 100%; }
 .parameter-row input[readonly] { color: var(--raised-quiet); }
-.parameter-key { color: var(--quiet); overflow-wrap: anywhere; }
+.parameter-key {
+  display: block;
+  margin-top: .15rem;
+  padding: 0;
+  color: var(--quiet);
+  background: transparent;
+  font-size: .75rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
 #toggle-parameters::after { content: " ▾"; }
 #toggle-parameters[aria-expanded="true"]::after { content: " ▴"; }
-.parameter-filename { margin: .75rem 0 0; padding-inline: clamp(8px, 1.3vw, 18px); }
+.parameter-filename { margin: .75rem 0 0; }
 
 .catalog-layout, .save-layout {
   display: grid;

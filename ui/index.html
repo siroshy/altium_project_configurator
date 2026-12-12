@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="project-modes.css">
   <script defer src="window-input.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="project-parameters.js"></script>
   <script defer src="theme-palettes.js"></script>
   <script defer src="appearance.js"></script>
   <script defer src="settings.js"></script>
@@ -66,18 +67,18 @@
 
     <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
       <form id="project-form">
-        <div class="parameter-toolbar">
-          <button type="button" class="text-button" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Дополнительные поля</button>
-        </div>
         <div class="project-parameters" hidden>
           <table class="parameter-table" aria-label="Шаблонные поля проекта">
             <thead>
-              <tr><th scope="col">Параметр</th><th scope="col">Ключ Altium</th><th scope="col">Значение</th></tr>
+              <tr><th scope="col">Параметр</th><th scope="col">Значение</th></tr>
             </thead>
             <tbody id="primary-parameters"></tbody>
             <tbody id="extra-parameters" hidden></tbody>
           </table>
           <p class="hint parameter-filename">Файл проекта <code id="filename">… .PrjPcb</code></p>
+          <div class="parameter-toolbar">
+            <button type="button" class="text-button" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Показать дополнительные параметры</button>
+          </div>
         </div>
       </form>
     </section>

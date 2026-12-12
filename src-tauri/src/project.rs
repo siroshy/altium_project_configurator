@@ -26,6 +26,8 @@ struct ProjectField {
     label: String,
     default_value: Option<String>,
     example: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    help: Option<String>,
     #[serde(default)]
     read_only: bool,
     #[serde(default)]
