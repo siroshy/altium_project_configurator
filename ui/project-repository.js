@@ -5,7 +5,7 @@ const builtInProjectGitDefaults = Object.freeze({
   action: "empty",
   mainBranch: "main",
   developmentBranch: "dev",
-  templateCommitMessage: "Внесение шаблона",
+  templateCommitMessage: "Сборка проекта из модулей",
 });
 
 const projectOrigin = $("project-origin");
