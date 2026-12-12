@@ -27,7 +27,7 @@
       {"key": "p_CodePCB", "label": "Децимальный номер печатной платы", "example": "СБНВ.758727.***", "projectSpecific": true},
       {"key": "s_Name1", "label": "Описание проекта, строка 1", "projectSpecific": true},
       {"key": "s_Name2", "label": "Описание проекта, строка 2", "projectSpecific": true},
-      {"key": "s_DateDeveloped", "label": "Дата разработки", "example": "05.25", "projectSpecific": true},
+      {"key": "s_DateDeveloped", "label": "Дата разработки", "example": "ММ.ГГГГ", "projectSpecific": true, "defaultToCurrentMonth": true},
       {"key": "s_HelpNumber", "label": "Вспомогательный номер", "projectSpecific": true}
     ]
   },

@@ -20,8 +20,15 @@ function allowsProjectDefault(field) {
 
 function projectFieldDefault(field) {
   const defaults = userSettings.projectDefaults;
-  return allowsProjectDefault(field) && Object.hasOwn(defaults, field.key)
-    ? defaults[field.key] : field.defaultValue ?? "";
+  if (allowsProjectDefault(field) && Object.hasOwn(defaults, field.key)) return defaults[field.key];
+  if (field.defaultToCurrentMonth) {
+    // Используем календарный месяц компьютера, чтобы дата совпала с локальным временем у границы месяца.
+    const localDate = new Date();
+    const month = String(localDate.getMonth() + 1).padStart(2, "0");
+    const year = String(localDate.getFullYear()).padStart(4, "0");
+    return `${month}.${year}`;
+  }
+  return field.defaultValue ?? "";
 }
 
 function setSettingsStatus(text = "", kind = "") {

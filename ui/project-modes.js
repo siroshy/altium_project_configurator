@@ -51,6 +51,8 @@ async function openExistingProject() {
 bindTabs(existingProjectTabs, (tab, focus) => activateTabs(existingProjectTabs, tab, focus));
 createProjectButton.addEventListener("click", () => {
   $("project-open-status").textContent = "";
+  // Пересчитываем дату при входе в форму, если приложение было открыто до смены месяца.
+  updateProjectDefaults();
   showProjectMode("create");
 });
 openProjectButton.addEventListener("click", openExistingProject);

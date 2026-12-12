@@ -257,6 +257,7 @@ fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
             "p_Name": "Другое имя",
             "p_Revision": "B",
             "s_Developer": "Иванов И. И.",
+            "s_DateDeveloped": "02.2027",
             "s_PCB_Thickness": "1.6",
             "t_TemplateVersion": "9.0"
         }
@@ -269,6 +270,7 @@ fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
     assert!(contents.contains("[Parameter3]\r\nName=p_Version\r\nValue=1\r\n"));
     assert!(contents.contains("[Parameter4]\r\nName=s_Developer\r\nValue=Иванов И. И.\r\n"));
     assert!(contents.contains("Name=s_Inspector\r\nValue=\r\n"));
+    assert!(contents.contains("Name=s_DateDeveloped\r\nValue=02.2027\r\n"));
     assert!(contents.contains("Name=s_PCB_Thickness\r\nValue=1.6\r\n"));
     assert!(contents.contains("Name=s_PCB_FoilThickness\r\nValue=\r\n"));
     assert!(contents.contains("Name=s_NameAssembly1\r\nValue==s_Name1\r\n"));

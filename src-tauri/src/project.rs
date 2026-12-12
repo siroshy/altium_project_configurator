@@ -30,6 +30,8 @@ struct ProjectField {
     read_only: bool,
     #[serde(default)]
     project_specific: bool,
+    #[serde(default)]
+    default_to_current_month: bool,
 }
 
 pub fn fields() -> Vec<ProjectFieldGroup> {
