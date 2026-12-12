@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod catalog;
+mod existing_project;
 mod git;
 mod module_cache;
 mod project;
@@ -11,6 +12,7 @@ mod tests;
 mod workspace;
 
 use catalog::{CatalogImport, ModulePreview, ModuleVersion};
+use existing_project::OpenedProject;
 use project::{BuildRequest, BuildResult};
 use settings::UserSettings;
 use std::{
@@ -37,6 +39,26 @@ async fn pick_catalogs(app: AppHandle) -> Result<Vec<PathBuf>, String> {
         .into_iter()
         .map(|location| location.into_path().map_err(|error| error.to_string()))
         .collect()
+}
+
+#[tauri::command]
+async fn pick_existing_project(
+    app: AppHandle,
+    default_path: Option<PathBuf>,
+) -> Result<Option<OpenedProject>, String> {
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title("Открыть проект Altium")
+        .add_filter("Проекты Altium", &["PrjPcb", "prjpcb", "PRJPCB"]);
+    if let Some(path) = default_path.filter(|path| path.is_absolute() && path.is_dir()) {
+        dialog = dialog.set_directory(path);
+    }
+    let Some(location) = dialog.blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = location.into_path().map_err(|error| error.to_string())?;
+    background(move || existing_project::open(path).map(Some)).await
 }
 
 #[tauri::command]
@@ -191,6 +213,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             pick_catalogs,
+            pick_existing_project,
             pick_destination,
             read_catalog,
             standard_catalog,
