@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{ErrorKind, Read},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 use tempfile::TempDir;
@@ -66,11 +66,17 @@ pub fn tags(repository: &str) -> Result<Vec<Tag>, String> {
 }
 
 pub struct Snapshot {
-    directory: TempDir,
+    directory: PathBuf,
+    _temporary: Option<TempDir>,
 }
 
 impl Snapshot {
-    pub fn fetch(repository: &str, tag: &Tag) -> Result<Self, String> {
+    pub fn fetch(
+        repository: &str,
+        tag: &Tag,
+        cached: Option<&Path>,
+        verify_cached_tag: bool,
+    ) -> Result<Self, String> {
         let object_format = match tag.object_id.len() {
             40 => "--object-format=sha1",
             64 => "--object-format=sha256",
@@ -79,9 +85,46 @@ impl Snapshot {
         if !tag.object_id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err("Некорректный идентификатор версии Git.".into());
         }
-        let directory = tempfile::tempdir()
-            .map_err(|error| format!("Не удалось создать временную папку Git. {error}"))?;
         let reference = format!("refs/tags/{}", tag.name);
+        if let Some(path) = cached.filter(|path| {
+            path.is_dir()
+                && git(path, &["rev-parse", "--verify", SNAPSHOT_REF])
+                    .is_ok_and(|id| String::from_utf8_lossy(&id).trim() == tag.object_id)
+        }) {
+            if verify_cached_tag {
+                let remote = git(
+                    &std::env::temp_dir(),
+                    &[
+                        "ls-remote",
+                        "--refs",
+                        "--tags",
+                        "--",
+                        repository,
+                        &reference,
+                    ],
+                );
+                if remote.is_ok_and(|output| {
+                    !String::from_utf8_lossy(&output).lines().any(|line| {
+                        line.split_once('\t') == Some((tag.object_id.as_str(), reference.as_str()))
+                    })
+                }) {
+                    return Err(moved_tag(tag));
+                }
+            }
+            return Ok(Self {
+                directory: path.to_owned(),
+                _temporary: None,
+            });
+        }
+
+        let directory = cached
+            .and_then(Path::parent)
+            .and_then(|parent| {
+                fs::create_dir_all(parent).ok()?;
+                tempfile::tempdir_in(parent).ok()
+            })
+            .map_or_else(tempfile::tempdir, Ok)
+            .map_err(|error| format!("Не удалось создать временную папку Git. {error}"))?;
         git(directory.path(), &["check-ref-format", &reference])?;
         git(
             directory.path(),
@@ -95,6 +138,7 @@ impl Snapshot {
                 "--quiet",
                 "--depth=1",
                 "--no-tags",
+                "--no-write-fetch-head",
                 "--",
                 repository,
                 &refspec,
@@ -102,16 +146,23 @@ impl Snapshot {
         )?;
         let fetched = git(directory.path(), &["rev-parse", SNAPSHOT_REF])?;
         if String::from_utf8_lossy(&fetched).trim() != tag.object_id {
-            return Err(format!(
-                "Тег «{}» изменился. Обновите список версий.",
-                tag.name
-            ));
+            return Err(moved_tag(tag));
         }
-        Ok(Self { directory })
+        if let Some(path) = cached.filter(|path| fs::rename(directory.path(), path).is_ok()) {
+            let _ = directory.keep();
+            return Ok(Self {
+                directory: path.to_owned(),
+                _temporary: None,
+            });
+        }
+        Ok(Self {
+            directory: directory.path().to_owned(),
+            _temporary: Some(directory),
+        })
     }
 
     pub fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, String> {
-        let directory = self.directory.path();
+        let directory = &self.directory;
         let object = self.file_object(path)?;
         let size = git(directory, &["cat-file", "-s", &object])?;
         let size = String::from_utf8_lossy(&size)
@@ -137,8 +188,7 @@ impl Snapshot {
             )
         })?;
         git_output(
-            command(self.directory.path(), &["cat-file", "blob", &object])
-                .stdout(Stdio::from(file)),
+            command(&self.directory, &["cat-file", "blob", &object]).stdout(Stdio::from(file)),
         )?;
         let mut prefix = Vec::new();
         File::open(destination)
@@ -150,7 +200,7 @@ impl Snapshot {
     fn file_object(&self, path: &str) -> Result<String, String> {
         let literal_path = format!(":(literal){path}");
         let entry = git(
-            self.directory.path(),
+            &self.directory,
             &["ls-tree", "--full-tree", SNAPSHOT_REF, "--", &literal_path],
         )?;
         if !entry.starts_with(b"100644 blob ") && !entry.starts_with(b"100755 blob ") {
@@ -158,6 +208,10 @@ impl Snapshot {
         }
         Ok(format!("{SNAPSHOT_REF}:{path}"))
     }
+}
+
+fn moved_tag(tag: &Tag) -> String {
+    format!("Тег «{}» изменился. Обновите список версий.", tag.name)
 }
 
 fn check_lfs(bytes: &[u8], path: &str) -> Result<(), String> {

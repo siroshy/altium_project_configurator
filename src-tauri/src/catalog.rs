@@ -127,8 +127,19 @@ pub struct ModuleVersion {
 }
 
 impl ModuleVersion {
-    pub fn open(&self) -> Result<(Snapshot, Metadata), String> {
-        let snapshot = Snapshot::fetch(&self.repository, &self.tag)?;
+    pub fn open(
+        &self,
+        cache: Option<&Path>,
+        verify_cached_tag: bool,
+    ) -> Result<(Snapshot, Metadata), String> {
+        let cached =
+            cache.map(|path| crate::module_cache::snapshot_path(path, &self.repository, &self.tag));
+        let snapshot = Snapshot::fetch(
+            &self.repository,
+            &self.tag,
+            cached.as_deref(),
+            verify_cached_tag,
+        )?;
         let metadata = Metadata::read(&snapshot)?;
         Ok((snapshot, metadata))
     }
@@ -143,8 +154,8 @@ pub struct ModulePreview {
 }
 
 impl ModulePreview {
-    pub fn load(version: &ModuleVersion) -> Result<Self, String> {
-        let (snapshot, metadata) = version.open()?;
+    pub fn load(version: &ModuleVersion, cache: Option<&Path>) -> Result<Self, String> {
+        let (snapshot, metadata) = version.open(cache, false)?;
         let (image, image_error) = match metadata.image.as_deref() {
             Some(path) => match image_data(&snapshot, path) {
                 Ok(image) => (Some(image), None),

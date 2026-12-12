@@ -14,7 +14,10 @@ const nextLabels = {
 };
 let activeTab = "home";
 let loading = 0;
+let catalogBusy = true;
 let destination = "";
+let destinationEdited = false;
+const editedProjectFields = new Set();
 let defaultTag = document.querySelector("[data-default-tag]").textContent;
 
 function invoke(command, args) {
@@ -141,9 +144,13 @@ function renderCatalogs() {
   }
   for (const catalog of catalogs.values()) {
     const row = element("div", "source");
-    const name = element("span", "", catalog.name);
-    name.title = catalog.path;
-    const remove = button("×", "icon-button", () => removeCatalog(catalog.path));
+    const name = element("span", catalog.error ? "module-error" : "", catalog.name);
+    name.title = catalog.error ?? catalog.path;
+    const remove = button("×", "icon-button", () => changeCatalogs(false, (sources) => {
+      sources.delete(catalog.path);
+      return [];
+    }));
+    remove.disabled = catalogBusy;
     remove.setAttribute("aria-label", `Отключить каталог «${catalog.name}»`);
     row.append(name, remove);
     list.append(row);
@@ -183,6 +190,13 @@ function removeCatalog(path) {
   renderSummary();
 }
 
+function syncCatalogs(sources) {
+  for (const [path, catalog] of catalogs) {
+    if (sources.get(path) !== catalog) removeCatalog(path);
+  }
+  for (const catalog of sources.values()) addCatalog(catalog);
+}
+
 function pumpQueue() {
   while (initialLoads.length && loading < 4) {
     const repo = initialLoads.shift();
@@ -195,7 +209,7 @@ function pumpQueue() {
   }
 }
 
-async function refreshTags(repo) {
+async function refreshTags(repo, refresh = false) {
   if (repo.selected) setStatus("save");
   repo.status = "loading";
   repo.error = "";
@@ -206,7 +220,9 @@ async function refreshTags(repo) {
   renderModule(repo);
   renderSummary();
   try {
-    repo.tags = await invoke("list_tags", { repository: repo.address });
+    repo.tags = await invoke("list_tags", {
+      repository: repo.address, cacheModules: userSettings.cacheModules, refresh,
+    });
     if (repositories.get(repo.address) !== repo) return;
     if (!repo.tags.length) {
       repo.status = "error";
@@ -238,7 +254,9 @@ async function changeVersion(repo, tag) {
     setStatus("save");
   }
   try {
-    const preview = await invoke("load_module", { version: { repository: repo.address, tag } });
+    const preview = await invoke("load_module", {
+      version: { repository: repo.address, tag }, cacheModules: userSettings.cacheModules,
+    });
     if (revision !== repo.revision || repositories.get(repo.address) !== repo) return;
     repo.preview = preview;
     repo.status = "ready";
@@ -306,13 +324,13 @@ function renderModule(repo) {
     const toggle = button(repo.selected ? "Убрать" : action, "secondary", () => toggleModule(repo));
     toggle.dataset.control = "select";
     toggle.setAttribute("aria-pressed", String(repo.selected));
-    const refresh = button("↻", "icon-button", () => void refreshTags(repo));
+    const refresh = button("↻", "icon-button", () => void refreshTags(repo, true));
     refresh.dataset.control = "refresh";
     refresh.title = "Обновить список тегов";
     refresh.setAttribute("aria-label", refresh.title);
     actions.append(toggle, refresh);
   } else if (repo.status === "error") {
-    const refresh = button("Обновить", "text-button", () => void refreshTags(repo));
+    const refresh = button("Обновить", "text-button", () => void refreshTags(repo, true));
     refresh.dataset.control = "refresh";
     actions.append(refresh);
   }
@@ -394,8 +412,8 @@ function renderSummary() {
 
   $("filename").textContent = name ? `${name}.PrjPcb` : "… .PrjPcb";
   $("destination").value = destination;
-  const separator = destination.includes("\\") ? "\\" : "/";
-  const suffix = destination.endsWith(separator) ? "" : separator;
+  const separator = /^(?:[a-z]:|\\\\)/i.test(destination) ? "\\" : "/";
+  const suffix = destination.endsWith(separator) || destination.endsWith("/") ? "" : separator;
   $("destination-preview").textContent = destination && name ? `${destination}${suffix}${name}` : "—";
   renderStatus();
 }
@@ -423,7 +441,7 @@ function renderProjectFields(groups) {
       input.type = "text";
       input.name = field.key;
       input.id = field.key === "p_Name" ? "project-name" : `field-${field.key}`;
-      input.value = field.defaultValue ?? "";
+      input.value = projectFieldDefault(field);
       input.placeholder = field.example ?? "";
       input.autocomplete = "off";
       input.readOnly = field.readOnly;
@@ -443,6 +461,14 @@ function renderProjectFields(groups) {
   renderSummary();
 }
 
+function updateProjectDefaults() {
+  for (const field of projectFieldGroups.flatMap((group) => group.fields)) {
+    if (field.readOnly || editedProjectFields.has(field.key)) continue;
+    const input = $(field.key === "p_Name" ? "project-name" : `field-${field.key}`);
+    input.value = projectFieldDefault(field);
+  }
+}
+
 function addLine(target, name, detail, remove) {
   const line = element("div", "selection-line");
   const body = element("div");
@@ -457,37 +483,19 @@ function addLine(target, name, detail, remove) {
   target.append(line);
 }
 
-$("pick-catalog").addEventListener("click", async () => {
-  setStatus("catalog");
-  try {
-    const paths = await invoke("pick_catalogs");
-    const results = await Promise.allSettled(paths.map((path) => invoke("read_catalog", { path })));
-    const errors = [];
-    for (const result of results) {
-      if (result.status === "fulfilled") addCatalog(result.value);
-      else errors.push(String(result.reason));
-    }
-    if (errors.length) setStatus("catalog", errors.join("\n"), "error");
-  } catch (error) {
-    setStatus("catalog", String(error), "error");
-  }
-});
+$("pick-catalog").addEventListener("click", () => changeCatalogs(false, pickCatalogSources));
 
-$("standard-catalog").addEventListener("click", async () => {
-  setStatus("catalog");
+$("standard-catalog").addEventListener("click", () => {
   activateTabs(moduleTabs, $("module-tab-pcb"), false);
-  try {
-    addCatalog(await invoke("standard_catalog"));
-  } catch (error) {
-    setStatus("catalog", String(error), "error");
-  }
+  void changeCatalogs(false, addStandardSource);
 });
 
 $("pick-destination").addEventListener("click", async () => {
   try {
-    const path = await invoke("pick_destination");
+    const path = await invoke("pick_destination", { defaultPath: destination || null });
     if (path) {
       destination = path;
+      destinationEdited = true;
       setStatus("save");
       renderSummary();
     }
@@ -511,7 +519,9 @@ $("build-project").addEventListener("click", async (event) => {
   buildButton.disabled = true;
   setStatus("save", "Сборка проекта…");
   try {
-    const result = await invoke("build_project", { request: { name, destination, modules, parameters } });
+    const result = await invoke("build_project", {
+      request: { name, destination, modules, parameters }, cacheModules: userSettings.cacheModules,
+    });
     setStatus("save", `Проект собран: ${result.projectFile}`, "success");
   } catch (error) {
     setStatus("save", String(error), "error");
@@ -521,6 +531,7 @@ $("build-project").addEventListener("click", async (event) => {
 });
 
 $("project-form").addEventListener("input", (event) => {
+  editedProjectFields.add(event.target.name);
   setStatus("save");
   if (event.target.id === "project-name") renderSummary();
   else if (activeTab === "project") renderStatus();
@@ -542,8 +553,6 @@ activateTabs(moduleTabs, $("module-tab-pcb"), false);
 renderCatalogs();
 renderSummary();
 if (window.__TAURI__) {
-  invoke("project_fields").then(renderProjectFields)
-    .catch((error) => setStatus("project", String(error), "error"));
   invoke("default_board_tag").then((tag) => {
     defaultTag = tag;
     document.querySelector("[data-default-tag]").textContent = tag;

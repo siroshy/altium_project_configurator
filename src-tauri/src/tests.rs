@@ -1,6 +1,7 @@
 use crate::{
     catalog::{Catalog, ModulePreview, ModuleVersion},
-    git, project,
+    git, module_cache, project,
+    settings::UserSettings,
 };
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
@@ -93,7 +94,7 @@ fn assemble(
         "modules": modules,
     }))
     .unwrap();
-    project::build(request)
+    project::build(request, None)
 }
 
 #[test]
@@ -107,7 +108,7 @@ fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
     let old = selected(&first, "v1.0.0");
     let current = selected(&second, "v2.0.0");
     let version: ModuleVersion = serde_json::from_value(old.clone()).unwrap();
-    let preview = serde_json::to_value(ModulePreview::load(&version).unwrap()).unwrap();
+    let preview = serde_json::to_value(ModulePreview::load(&version, None).unwrap()).unwrap();
     assert_eq!(preview["metadata"]["document"], "Первый.SchDoc");
     assert!(preview["image"]
         .as_str()
@@ -200,7 +201,7 @@ fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
         }
     }))
     .unwrap();
-    project::build(request).unwrap();
+    project::build(request, None).unwrap();
     let contents = fs::read_to_string(root.join("Контроллер/Контроллер.PrjPcb")).unwrap();
     assert!(contents.contains("[Parameter1]\r\nName=p_Name\r\nValue=Контроллер\r\n"));
     assert!(contents.contains("[Parameter2]\r\nName=p_Revision\r\nValue=B\r\n"));
@@ -224,7 +225,85 @@ fn rejects_multiline_project_parameter_before_creating_output() {
         "parameters": { "s_Inspector": "Иванов\r\n[Document2]" }
     }))
     .unwrap();
-    let error = project::build(request).err().unwrap();
+    let error = project::build(request, None).err().unwrap();
     assert!(error.contains("Проверивший проект"));
     assert_eq!(fs::read_dir(workspace.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn persists_user_settings_and_preserves_them_when_validation_fails() {
+    let workspace = tempfile::tempdir().unwrap();
+    let directory = workspace.path().join(".altium_pc");
+    let defaults = serde_json::to_value(UserSettings::load(&directory).unwrap()).unwrap();
+    assert_eq!(defaults["theme"], "dark");
+    assert_eq!(defaults["cacheModules"], false);
+
+    let preferences = json!({
+        "theme": "light",
+        "accent": "#456abc",
+        "projectDirectory": workspace.path(),
+        "catalogs": [workspace.path().join("Каталог.json")],
+        "cacheModules": true,
+        "projectDefaults": {"s_Developer": "Иванов И. И.", "p_Revision": ""}
+    });
+    let settings: UserSettings = serde_json::from_value(preferences.clone()).unwrap();
+    settings.save(&directory).unwrap();
+
+    let mut invalid = preferences.clone();
+    invalid["projectDirectory"] = json!("relative/path");
+    let settings: UserSettings = serde_json::from_value(invalid).unwrap();
+    assert!(settings.save(&directory).is_err());
+    assert_eq!(
+        serde_json::to_value(UserSettings::load(&directory).unwrap()).unwrap(),
+        preferences
+    );
+}
+
+#[test]
+fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let repository = root.join("module");
+    let cache = root.join(".altium_pc/cache/modules-v1");
+    module(&repository, "Module.SchDoc", "schematic");
+    let address = repository.to_str().unwrap();
+    let old = selected(address, "v1.0.0");
+    let version = serde_json::from_value(old.clone()).unwrap();
+    module_cache::tags(Some(&cache), address, false).unwrap();
+    ModulePreview::load(&version, Some(&cache)).unwrap();
+
+    let assemble = |name| {
+        let request = serde_json::from_value(json!({
+            "destination": root,
+            "name": name,
+            "modules": [old.clone()],
+        }))
+        .unwrap();
+        project::build(request, Some(&cache))
+    };
+    assemble("Online").unwrap();
+    git_fixture(&repository, &["tag", "-f", "v1.0.0"]);
+    assert!(assemble("Moved")
+        .err()
+        .unwrap()
+        .contains("Тег «v1.0.0» изменился"));
+
+    fs::rename(&repository, root.join("unavailable")).unwrap();
+    assert_eq!(
+        module_cache::tags(Some(&cache), address, false)
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(module_cache::tags(Some(&cache), address, true).is_err());
+    ModulePreview::load(&version, Some(&cache)).unwrap();
+    assemble("Offline").unwrap();
+    assert_eq!(
+        fs::read(root.join("Offline/Module.SchDoc")).unwrap(),
+        b"first version"
+    );
+
+    module_cache::clear(&cache).unwrap();
+    assert!(module_cache::tags(Some(&cache), address, false).is_err());
+    assert!(ModulePreview::load(&version, Some(&cache)).is_err());
 }

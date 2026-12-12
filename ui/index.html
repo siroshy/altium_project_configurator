@@ -6,6 +6,7 @@
   <title>Altium Project Configurator</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
+  <script defer src="settings.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -13,6 +14,9 @@
       <img class="brand-mark" src="assets/chip.png" alt="">
       <div class="brand">Altium<span> Project Configurator</span></div>
       <div class="environment">Designer 24</div>
+      <button type="button" class="secondary settings-trigger" id="open-settings" aria-haspopup="dialog" disabled>
+        <span aria-hidden="true">⚙</span> Настройки
+      </button>
     </div>
   </header>
 
@@ -61,8 +65,8 @@
             <div class="source-heading">
               <h2>Подключённые каталоги</h2>
               <div class="source-actions">
-                <button class="text-button" id="standard-catalog">Репозиторий платы</button>
-                <button class="secondary" id="pick-catalog">Подключить JSON</button>
+                <button type="button" class="text-button" id="standard-catalog" disabled>Репозиторий платы</button>
+                <button type="button" class="secondary" id="pick-catalog" disabled>Подключить JSON</button>
               </div>
             </div>
             <div id="catalogs" class="catalogs"></div>
@@ -126,5 +130,80 @@
       </nav>
     </div>
   </footer>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" class="settings-form">
+      <header class="settings-header">
+        <h2 id="settings-title">Настройки пользователя</h2>
+        <button type="button" class="icon-button" id="close-settings" aria-label="Закрыть настройки">×</button>
+      </header>
+      <nav class="tabs settings-tabs" aria-label="Разделы настроек">
+        <div role="tablist">
+          <button type="button" role="tab" id="settings-tab-interface" aria-controls="settings-interface" data-settings-tab>Интерфейс</button>
+          <button type="button" role="tab" id="settings-tab-catalogs" aria-controls="settings-catalogs" data-settings-tab>Каталоги</button>
+          <button type="button" role="tab" id="settings-tab-project" aria-controls="settings-project" data-settings-tab>Поля проекта</button>
+        </div>
+      </nav>
+      <fieldset id="settings-content" class="settings-content">
+        <section id="settings-interface" role="tabpanel" aria-labelledby="settings-tab-interface">
+          <div class="settings-appearance">
+            <label for="settings-theme">Тема
+              <select id="settings-theme">
+                <option value="dark">Тёмная</option>
+                <option value="light">Светлая</option>
+                <option value="system">Системная</option>
+              </select>
+            </label>
+            <div>
+              <label for="settings-accent">Акцентный цвет</label>
+              <div class="settings-accent">
+                <input type="color" id="settings-accent" value="#a6f1b6">
+                <output id="accent-value" for="settings-accent"></output>
+                <button type="button" class="text-button" id="reset-accent">Сбросить</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-directory">
+            <label for="settings-destination">Папка проектов Altium по умолчанию</label>
+            <div class="input-with-button">
+              <input type="text" id="settings-destination" placeholder="Папка не задана" spellcheck="false">
+              <button type="button" class="secondary" id="pick-settings-destination">Выбрать</button>
+            </div>
+          </div>
+        </section>
+        <section id="settings-catalogs" role="tabpanel" aria-labelledby="settings-tab-catalogs" hidden>
+          <div class="source-heading">
+            <h3>Подключённые каталоги</h3>
+            <div class="source-actions">
+              <button type="button" class="text-button" id="settings-standard-catalog">Репозиторий платы</button>
+              <button type="button" class="secondary" id="settings-pick-catalog">Подключить JSON</button>
+            </div>
+          </div>
+          <ul id="settings-catalog-list" class="settings-catalog-list"></ul>
+          <div class="settings-cache">
+            <div>
+              <label><input type="checkbox" id="settings-cache"> Кэшировать модули</label>
+              <p class="hint">Сохраняет загруженные версии для повторного использования без доступа к репозиторию.</p>
+            </div>
+            <button type="button" class="secondary" id="clear-module-cache">Очистить кэш</button>
+          </div>
+        </section>
+        <section id="settings-project" role="tabpanel" aria-labelledby="settings-tab-project" hidden>
+          <div class="source-heading">
+            <p class="hint">Значения подставляются при заполнении нового проекта.</p>
+            <button type="button" class="text-button" id="reset-project-defaults">Сбросить значения</button>
+          </div>
+          <div id="settings-project-fields"></div>
+        </section>
+      </fieldset>
+      <footer class="settings-footer">
+        <p id="settings-status" class="hint" role="status" aria-atomic="true"></p>
+        <div class="stage-actions">
+          <button type="button" class="secondary" id="cancel-settings">Отмена</button>
+          <button type="submit" class="primary" id="save-settings">Сохранить</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
 </body>
 </html>

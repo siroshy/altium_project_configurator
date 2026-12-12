@@ -35,6 +35,15 @@ pub fn fields() -> Vec<ProjectFieldGroup> {
         .expect("bundled project fields must match the schema")
 }
 
+pub fn validate_defaults(values: &HashMap<String, String>) -> Result<(), String> {
+    let name = values.get("p_Name").map_or("", |name| name.trim());
+    if !name.is_empty() && (!valid_file_name(name) || !valid_file_name(&format!("{name}.PrjPcb"))) {
+        return Err("Введите имя проекта, допустимое для файла в Windows и Linux.".into());
+    }
+    project_parameters(name, values)?;
+    Ok(())
+}
+
 #[derive(Deserialize)]
 pub struct BuildRequest {
     name: String,
@@ -50,7 +59,7 @@ pub struct BuildResult {
     project_file: PathBuf,
 }
 
-pub fn build(request: BuildRequest) -> Result<BuildResult, String> {
+pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult, String> {
     let name = request.name.trim();
     let project_name = format!("{name}.PrjPcb");
     if !valid_file_name(name) || !valid_file_name(&project_name) {
@@ -81,7 +90,7 @@ pub fn build(request: BuildRequest) -> Result<BuildResult, String> {
     let mut seen_names = HashSet::new();
     let mut board_selected = false;
     for version in request.modules {
-        let (snapshot, metadata) = version.open().map_err(|error| {
+        let (snapshot, metadata) = version.open(cache, true).map_err(|error| {
             format!(
                 "Тег «{}» в «{}». {error}",
                 version.tag.name, version.repository
