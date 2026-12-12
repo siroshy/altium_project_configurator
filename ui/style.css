@@ -21,6 +21,8 @@
   --radius: .25rem;
   --space: 1rem;
   --gutter: clamp(16px, 3vw, 36px);
+  --control-height: 42px;
+  --compact-control-height: 36px;
   color: var(--text);
   background: var(--background);
 }
@@ -44,6 +46,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
+/* Оставляем прокрутку по обеим осям и исключаем масштабирование жестом. */
+html, .workspace, .settings-content, .catalog-options, .main-nav, .settings-tabs {
+  touch-action: pan-x pan-y;
+}
 body {
   display: grid;
   grid-template:
@@ -74,9 +80,13 @@ button:disabled { opacity: .48; cursor: default; }
   outline-offset: 2px;
 }
 .primary, .secondary, .text-button {
-  min-height: 42px;
-  padding: .5rem .85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: var(--control-height);
+  padding: 0 .85rem;
   border: 1px solid transparent;
+  line-height: 1.25;
 }
 .primary { color: var(--accent-ink); background: var(--accent-fill); }
 .primary:hover:enabled { background: color-mix(in srgb, var(--accent-fill) 90%, var(--accent-hover-tint)); }
@@ -99,14 +109,18 @@ button:disabled { opacity: .48; cursor: default; }
 .icon-button:hover { background: var(--raised); color: var(--text); }
 
 input:not([type="checkbox"]), select {
-  min-height: 42px;
-  min-width: 0;
-  padding: 8px 11px;
+  block-size: var(--control-height);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0 11px;
   border: 1px solid var(--input-line);
   border-radius: var(--radius);
   color: var(--text);
   background: var(--input);
+  line-height: 1.25;
 }
+select { text-overflow: ellipsis; }
 input:focus, select:focus { border-color: var(--accent); }
 input::placeholder { color: var(--quiet); opacity: 1; }
 input:disabled, select:disabled { opacity: .55; }
@@ -220,7 +234,8 @@ label { font-weight: 500; }
   font-size: .875rem;
 }
 .parameter-row label { font-weight: 500; }
-.parameter-row input:not([type="checkbox"]) { width: 100%; min-height: 34px; padding-block: 4px; }
+.parameter-row { --control-height: var(--compact-control-height); }
+.parameter-row input { width: 100%; }
 .parameter-row input[readonly] { color: var(--quiet); }
 .parameter-key { color: var(--quiet); overflow-wrap: anywhere; }
 #toggle-parameters::after { content: " ▾"; }
@@ -237,6 +252,7 @@ label { font-weight: 500; }
 .form-panel label { display: block; margin-bottom: 8px; }
 .input-with-button { display: flex; align-items: center; gap: 8px; }
 .input-with-button input { flex: 1; }
+.input-with-button button { flex: none; white-space: nowrap; }
 
 .module-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #module-search { flex: 1 1 135px; border-radius: 999px; padding-inline: .9rem; }
@@ -245,8 +261,8 @@ label { font-weight: 500; }
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
-  padding: .5rem .75rem;
+  block-size: var(--control-height);
+  padding: 0 .75rem;
   border: 1px solid var(--input-line);
   border-radius: var(--radius);
   background: var(--input);
@@ -334,15 +350,19 @@ label { font-weight: 500; }
 .module-details { color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .module-details.module-error { color: var(--error); }
 .module-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  /* Длина тега влияет только на заполнение списка. Кнопка сохраняет ширину,
+     а строка управления остаётся на одной высоте во всех карточках. */
+  --control-height: var(--compact-control-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
   gap: 7px;
-  min-height: 36px;
+  min-block-size: var(--control-height);
   margin-top: auto;
+  font-size: .875rem;
 }
-.module-actions select { flex: 1 1 104px; min-height: 36px; padding-block: 4px; }
-.module-actions .secondary { min-height: 36px; padding: 4px 8px; }
+.module-actions select { width: 100%; padding-inline: 8px; }
+.module-actions select:only-child { grid-column: 1 / -1; }
+.module-actions .secondary { padding-inline: 8px; white-space: nowrap; }
 .module-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: transparent; }
 .module-actions [aria-pressed="true"]:hover { background: var(--raised); }
 
@@ -399,13 +419,13 @@ label { font-weight: 500; }
 .settings-appearance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .settings-appearance select { display: block; width: 100%; margin-top: 6px; }
 .settings-accent { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-.settings-accent input[type="color"] { width: 46px; height: 42px; padding: 4px; cursor: pointer; }
+.settings-accent input[type="color"] { width: 46px; padding: 4px; cursor: pointer; }
 .settings-accent output { color: var(--quiet); font: 13px var(--mono); }
 .settings-directory { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .settings-directory .input-with-button { margin-top: 6px; }
 .source-heading, .source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .source-heading { justify-content: space-between; }
-.source-actions button { min-height: 36px; font-size: 13px; }
+.source-actions { --control-height: var(--compact-control-height); font-size: 13px; }
 .settings-catalog-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .settings-catalog-list > li { padding-block: 8px; }
 .settings-catalog, .settings-cache {
@@ -422,6 +442,7 @@ label { font-weight: 500; }
 .settings-cache .hint { margin-top: 4px; }
 #settings-project .hint, .settings-footer .hint { margin: 0; }
 .settings-field-group {
+  --control-height: var(--compact-control-height);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 14px;
@@ -433,7 +454,7 @@ label { font-weight: 500; }
 }
 .settings-field-group legend { padding-inline: 6px; color: var(--heading); font-weight: 600; }
 .settings-field-group label { display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; }
-.settings-field-group input:not([type="checkbox"]) { width: 100%; min-height: 35px; margin-top: 4px; padding-block: 4px; }
+.settings-field-group input { width: 100%; margin-top: 4px; }
 .settings-footer { border-top: 1px solid var(--line); }
 #settings-status { max-height: 5em; overflow: auto; white-space: pre-line; }
 
