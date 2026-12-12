@@ -73,9 +73,22 @@ function renderSettingsCatalogs() {
   if (!connected.length) list.append(element("li", "muted", "Каталоги не подключены."));
   for (const catalog of connected) {
     const row = element("li", "settings-catalog");
-    const info = element("div");
+    const info = element("div", "settings-catalog-info");
     info.append(element("strong", "", catalog.name));
-    if (catalog.error) info.append(element("p", "module-error", catalog.error));
+    if (catalog.error) {
+      info.append(element("p", "module-error", catalog.error));
+    } else {
+      // Как и в списке сборки, каждый адрес считается одним модулем.
+      const count = new Set(catalog.repositories).size;
+      const facts = [`Модулей — ${count}`];
+      if (catalog.supplier) facts.push(`Поставщик — ${catalog.supplier}`);
+      info.append(element("p", "settings-catalog-meta", facts.join(" · ")));
+      if (catalog.description) {
+        const description = element("p", "settings-catalog-meta settings-catalog-description", catalog.description);
+        description.title = catalog.description;
+        info.append(description);
+      }
+    }
     row.append(info);
     if (catalog === standardCatalog) {
       if (!catalog.error && !catalog.repositories.length) {

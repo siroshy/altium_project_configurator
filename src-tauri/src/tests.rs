@@ -689,11 +689,14 @@ fn saves_catalog_copies_independently_of_originals_and_deletes_only_managed_file
     let directory = workspace.path().join(".altium_pc");
     let source = workspace.path().join("Каталог.json");
     let repository = "https://git.example.com/module.git";
+    let full_description = "я".repeat(241);
     let contents = format!(
         "\u{feff}{}\r\n",
         serde_json::to_string_pretty(&json!({
             "schemaVersion": 1,
             "name": "Каталог",
+            "description": full_description,
+            "supplier": " Отдел электроники ",
             "repositories": [{"url": repository}]
         }))
         .unwrap()
@@ -711,6 +714,12 @@ fn saves_catalog_copies_independently_of_originals_and_deletes_only_managed_file
     fs::rename(&source, &moved_source).unwrap();
     let restored = serde_json::to_value(WorkspaceSettings::load(&directory).unwrap()).unwrap();
     assert_eq!(restored["catalogs"][0]["repositories"][0], repository);
+    // Кириллица занимает несколько байтов, но лимит описания задан в символах.
+    assert_eq!(
+        restored["catalogs"][0]["description"],
+        format!("{}…", "я".repeat(239))
+    );
+    assert_eq!(restored["catalogs"][0]["supplier"], "Отдел электроники");
     assert_eq!(restored["settings"]["catalogs"][0], import.catalog.id);
 
     let invalid = serde_json::from_value(json!({"projectDirectory": "relative"})).unwrap();

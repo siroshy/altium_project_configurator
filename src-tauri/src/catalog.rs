@@ -9,6 +9,7 @@ use std::{fs, path::Path};
 const METADATA: &str = "metadata/module.json";
 const METADATA_LIMIT: u64 = 256 * 1024;
 const PREVIEW_LIMIT: u64 = 5 * 1024 * 1024;
+const CATALOG_DESCRIPTION_LIMIT: usize = 240;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -16,6 +17,8 @@ struct CatalogFile {
     schema_version: u32,
     name: String,
     repositories: Vec<Repository>,
+    #[serde(flatten)]
+    details: CatalogDetails,
 }
 
 #[derive(Deserialize)]
@@ -23,11 +26,53 @@ struct Repository {
     url: String,
 }
 
+#[derive(Default, Deserialize, Serialize)]
+struct CatalogDetails {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    supplier: Option<String>,
+}
+
+impl CatalogDetails {
+    fn for_display(self) -> Self {
+        // Сокращаем только текст для интерфейса. Исходный JSON сохраняется как есть,
+        // и его содержимое по-прежнему определяет идентификатор каталога.
+        let description = self
+            .description
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty());
+        let description = description.map(|text| {
+            let mut characters = text.chars();
+            let mut summary: String = characters
+                .by_ref()
+                .take(CATALOG_DESCRIPTION_LIMIT)
+                .collect();
+            if characters.next().is_some() {
+                summary.pop();
+                summary.push('…');
+            }
+            summary
+        });
+        let supplier = self.supplier.and_then(|supplier| {
+            let supplier = supplier.trim();
+            (!supplier.is_empty()).then(|| supplier.to_owned())
+        });
+        Self {
+            description,
+            supplier,
+        }
+    }
+}
+
 #[derive(Serialize)]
 pub struct Catalog {
     pub id: String,
     name: String,
     repositories: Vec<String>,
+    #[serde(flatten)]
+    details: CatalogDetails,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
 }
@@ -63,7 +108,10 @@ impl CatalogImport {
             .collect::<Result<Vec<_>, _>>()?;
         let id = sha256_hex(contents.as_bytes());
         Ok(Self {
-            catalog: Catalog::new(id, catalog.name, repositories),
+            catalog: Catalog {
+                details: catalog.details.for_display(),
+                ..Catalog::new(id, catalog.name, repositories)
+            },
             contents,
         })
     }
@@ -75,16 +123,15 @@ impl Catalog {
             id,
             name,
             repositories,
+            details: CatalogDetails::default(),
             error: None,
         }
     }
 
     pub fn unavailable(id: &str, name: String, error: String) -> Self {
         Self {
-            id: id.into(),
-            name,
-            repositories: Vec::new(),
             error: Some(error),
+            ..Self::new(id.into(), name, Vec::new())
         }
     }
 }

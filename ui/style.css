@@ -480,6 +480,14 @@ label { font-weight: 500; }
   gap: 12px;
 }
 .settings-catalog { border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.settings-catalog-info { flex: 1; min-inline-size: 0; }
+.settings-catalog-meta { margin-top: 3px; color: var(--quiet); font-size: .8125rem; }
+.settings-catalog-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .settings-catalog .module-error { margin-top: 4px; font-size: 13px; }
 .settings-catalog button, .settings-cache button { flex: none; }
 .settings-cache { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); }
