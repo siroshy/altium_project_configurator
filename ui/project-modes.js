@@ -36,8 +36,7 @@ async function openExistingProject() {
     });
     // При отмене диалога режим не меняется. Показываем обзор только после открытия файла.
     if (!project) return;
-    $("opened-project-name").textContent = project.fileName;
-    $("opened-project-path").textContent = project.projectFile;
+    renderOpenedProject(project);
     showProjectMode("existing");
   } catch (error) {
     status.textContent = String(error);

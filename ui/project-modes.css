@@ -9,7 +9,7 @@
   text-align: center;
 }
 
-.project-launch h1, .project-overview-title {
+.project-launch h1 {
   margin: 0;
   color: var(--heading);
   font-size: clamp(1.75rem, 3.6vw, 2.75rem);
@@ -107,17 +107,6 @@
   overflow-wrap: anywhere;
 }
 .project-launch-status:empty { margin-top: 0; }
-
-.project-overview-details {
-  margin: 1.5rem 0 0;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.project-overview-details dt { font-weight: 600; }
-.project-overview-details dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
-.project-overview-details code { user-select: all; }
 
 @media (max-width: 470px) {
   .project-launch-actions { grid-template-columns: minmax(0, 1fr); }

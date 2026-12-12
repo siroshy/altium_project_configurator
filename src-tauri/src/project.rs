@@ -58,6 +58,14 @@ pub fn visible_fields() -> Vec<ProjectFieldGroup> {
     groups
 }
 
+pub fn parameter_labels() -> HashMap<String, String> {
+    fields()
+        .into_iter()
+        .flat_map(|group| group.fields)
+        .map(|field| (field.key.to_ascii_lowercase(), field.label))
+        .collect()
+}
+
 pub fn remove_project_specific_defaults(defaults: &mut HashMap<String, String>) {
     for field in fields().into_iter().flat_map(|group| group.fields) {
         if field.project_specific {

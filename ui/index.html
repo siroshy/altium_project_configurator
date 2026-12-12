@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="project-modes.css">
+  <link rel="stylesheet" href="existing-project.css">
   <script defer src="window-input.js"></script>
   <script defer src="project-output-files.js"></script>
   <script defer src="app.js"></script>
@@ -15,6 +16,7 @@
   <script defer src="theme-palettes.js"></script>
   <script defer src="appearance.js"></script>
   <script defer src="settings.js"></script>
+  <script defer src="existing-project.js"></script>
   <script defer src="project-modes.js"></script>
 </head>
 <body>
@@ -35,7 +37,7 @@
         <button type="button" id="tab-save" role="tab" aria-controls="save" data-tab="save">Сохранение</button>
       </div>
       <div id="existing-project-tabs" role="tablist" aria-label="Открытый проект" hidden>
-        <button type="button" id="tab-overview" role="tab" aria-controls="project-overview">Обзор проекта</button>
+        <button type="button" id="tab-overview" role="tab" aria-controls="project-overview">О проекте</button>
       </div>
     </div>
   </nav>
@@ -59,11 +61,26 @@
     </section>
 
     <section class="shell" id="project-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
-      <h1 class="project-overview-title" id="opened-project-name"></h1>
-      <dl class="project-overview-details">
-        <dt>Путь к файлу</dt>
-        <dd><code id="opened-project-path"></code></dd>
-      </dl>
+      <header class="opened-project-header">
+        <h1 id="opened-project-name"></h1>
+        <p><code id="opened-project-path"></code></p>
+        <p class="hint" id="opened-project-notes" hidden></p>
+      </header>
+      <div class="opened-project-layout">
+        <section class="panel opened-project-section" aria-labelledby="opened-project-parameters-title">
+          <h2 id="opened-project-parameters-title">Параметры</h2>
+          <dl class="opened-project-parameters" id="opened-project-parameters"></dl>
+          <details id="opened-project-extra" hidden>
+            <summary>Дополнительные параметры</summary>
+            <dl class="opened-project-parameters" id="opened-project-extra-parameters"></dl>
+          </details>
+        </section>
+        <section class="panel opened-project-section" aria-labelledby="opened-project-files-title">
+          <h2 id="opened-project-files-title">Файлы проекта</h2>
+          <p class="hint" id="opened-project-lock-notice" hidden></p>
+          <ul class="opened-project-list" id="opened-project-files"></ul>
+        </section>
+      </div>
     </section>
 
     <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
