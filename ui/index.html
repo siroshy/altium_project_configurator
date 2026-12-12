@@ -163,6 +163,7 @@
       <nav class="tabs settings-tabs" aria-label="Разделы настроек">
         <div role="tablist">
           <button type="button" role="tab" id="settings-tab-interface" aria-controls="settings-interface" data-settings-tab>Интерфейс</button>
+          <button type="button" role="tab" id="settings-tab-places" aria-controls="settings-places" data-settings-tab>Места</button>
           <button type="button" role="tab" id="settings-tab-catalogs" aria-controls="settings-catalogs" data-settings-tab>Каталоги</button>
           <button type="button" role="tab" id="settings-tab-project" aria-controls="settings-project" data-settings-tab>Поля проекта</button>
         </div>
@@ -194,12 +195,12 @@
             </div>
             <div id="settings-colors" class="settings-colors"></div>
           </fieldset>
-          <div class="settings-directory">
-            <label for="settings-destination">Папка проектов Altium по умолчанию</label>
-            <div class="input-with-button">
-              <input type="text" id="settings-destination" placeholder="Папка не задана" spellcheck="false">
-              <button type="button" class="secondary" id="pick-settings-destination">Выбрать</button>
-            </div>
+        </section>
+        <section id="settings-places" role="tabpanel" aria-labelledby="settings-tab-places" hidden>
+          <label for="settings-destination">Папка проектов Altium по умолчанию</label>
+          <div class="input-with-button">
+            <input type="text" id="settings-destination" placeholder="Папка не задана" spellcheck="false">
+            <button type="button" class="secondary" id="pick-settings-destination">Выбрать</button>
           </div>
         </section>
         <section id="settings-catalogs" role="tabpanel" aria-labelledby="settings-tab-catalogs" hidden>

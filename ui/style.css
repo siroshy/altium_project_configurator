@@ -426,8 +426,7 @@ label { font-weight: 500; }
 .settings-color-row { display: flex; align-items: center; gap: 8px; }
 .settings-color input[type="color"] { width: 46px; padding: 4px; cursor: pointer; }
 .settings-color output { color: var(--quiet); font: .8125rem var(--mono); }
-.settings-directory { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-.settings-directory .input-with-button { margin-top: 6px; }
+#settings-places .input-with-button { margin-top: 6px; }
 .source-heading, .source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .source-heading { justify-content: space-between; }
 .source-actions { --control-height: var(--compact-control-height); font-size: 13px; }
