@@ -106,18 +106,18 @@ label { font-weight: 500; }
 .brand-mark { width: 32px; height: 32px; object-fit: contain; }
 .brand { color: var(--heading); font-weight: 650; }
 .brand span { font-weight: 500; }
-.environment { margin-left: auto; color: var(--quiet); font-size: .8125rem; white-space: nowrap; }
 .settings-trigger {
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: var(--control-height);
-  block-size: var(--control-height);
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-start: auto;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--input-line);
   border-radius: 50%;
-  color: var(--text);
-  background: transparent;
+  color: var(--raised-text);
+  background: var(--raised);
 }
 .settings-trigger::before {
   inline-size: 24px;
@@ -126,7 +126,10 @@ label { font-weight: 500; }
   mask: url("assets/account.svg") center / contain no-repeat;
   content: "";
 }
-.settings-trigger[data-pointer-hover]:enabled { background: var(--raised); color: var(--raised-text); }
+.settings-trigger[data-pointer-hover]:enabled {
+  border-color: var(--raised-accent);
+  color: var(--raised-accent);
+}
 @media (forced-colors: active) {
   .settings-trigger::before {
     /* Системный цвет текста кнопки сохраняет контраст силуэта SVG с её фоном. */
@@ -523,8 +526,6 @@ label { font-weight: 500; }
 }
 
 @media (max-width: 470px) {
-  .environment { display: none; }
-  .settings-trigger { margin-inline-start: auto; }
   .brand { font-size: 16px; line-height: 1.2; }
   .masthead-inner { min-height: 60px; gap: 8px; }
   .brand-mark { width: 29px; height: 29px; }
