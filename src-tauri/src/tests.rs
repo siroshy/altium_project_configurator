@@ -111,14 +111,14 @@ fn renames_only_project_outputs_and_checks_filename_collisions() {
     let first_repo = root.join("first");
     let second_repo = root.join("second");
     module(&board_repo, "Board.PcbDoc", "pcb");
-    module(&first_repo, "Sheet.SchDoc", "schematic");
+    module(&first_repo, "metadata/Sheet.SchDoc", "schematic");
     module(&second_repo, "Sheet.SchDoc", "schematic");
 
     let mut board = selected(board_repo.to_str().unwrap(), "v2.0.0");
     let mut first = selected(first_repo.to_str().unwrap(), "v2.0.0");
     let mut second = selected(second_repo.to_str().unwrap(), "v2.0.0");
     board["outputStem"] = json!("Плата.v2");
-    first["outputStem"] = json!("Power");
+    first["outputStem"] = json!("  Power  ");
 
     // Проверяем повторную сборку после ошибки: невалидные имена и коллизии
     // не должны публиковать проект и мешать исправлению.
@@ -154,8 +154,40 @@ fn renames_only_project_outputs_and_checks_filename_collisions() {
     assert!(!output.join("Board.PcbDoc").exists());
     assert!(!contents.contains("DocumentPath=Board.PcbDoc"));
     assert!(board_repo.join("Board.PcbDoc").exists());
-    assert!(first_repo.join("Sheet.SchDoc").exists());
+    assert!(first_repo.join("metadata/Sheet.SchDoc").exists());
     assert!(!first_repo.join("Power.SchDoc").exists());
+
+    let lock: serde_json::Value =
+        serde_json::from_slice(&fs::read(output.join("Controller.apclock")).unwrap()).unwrap();
+    assert_eq!(
+        lock,
+        json!({
+            "schemaVersion": 1,
+            "modules": [
+                {
+                    "repository": board_repo,
+                    "tag": "v2.0.0",
+                    "name": "Тестовый модуль",
+                    "customName": "Плата.v2.PcbDoc",
+                    "originalName": "Board.PcbDoc"
+                },
+                {
+                    "repository": first_repo,
+                    "tag": "v2.0.0",
+                    "name": "Тестовый модуль",
+                    "customName": "Power.SchDoc",
+                    "originalName": "Sheet.SchDoc"
+                },
+                {
+                    "repository": second_repo,
+                    "tag": "v2.0.0",
+                    "name": "Тестовый модуль",
+                    "customName": null,
+                    "originalName": "Sheet.SchDoc"
+                }
+            ]
+        })
+    );
 }
 
 #[test]
@@ -266,7 +298,7 @@ fn initializes_project_repositories_with_the_selected_commit_history() {
             &development,
             &["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]
         ),
-        "Board.PcbDoc\nDevelopment.PrjPcb"
+        "Board.PcbDoc\nDevelopment.PrjPcb\nDevelopment.apclock"
     );
     assert_eq!(
         fs::read_to_string(development.join("README.md")).unwrap(),
@@ -393,7 +425,13 @@ fn assembles_tagged_schematics_and_a_selected_standard_board() {
     for filename in ["Первый.SchDoc", "Second.SchDoc", "Standard.PcbDoc"] {
         assert!(contents.contains(&format!("DocumentPath={filename}\r\n")));
     }
-    assert_eq!(fs::read_dir(&project).unwrap().count(), 4);
+    let lock: serde_json::Value =
+        serde_json::from_slice(&fs::read(project.join("Контроллер.apclock")).unwrap()).unwrap();
+    assert_eq!(lock["modules"][0]["tag"], "v1.0.0");
+    assert_eq!(lock["modules"][1]["tag"], "v2.0.0");
+    assert_eq!(lock["modules"][2]["repository"], board_address);
+    assert_eq!(lock["modules"][2]["tag"], "v1.0.0");
+    assert_eq!(fs::read_dir(&project).unwrap().count(), 5);
 }
 
 #[test]

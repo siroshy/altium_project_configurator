@@ -1,5 +1,6 @@
 use crate::{
     catalog::{ModuleType, ModuleVersion},
+    project_lock::{self, LockedModule},
     project_repository::RepositoryInit,
 };
 use serde::{Deserialize, Serialize};
@@ -121,6 +122,7 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
         .map_err(|error| format!("Не удалось подготовить папку проекта. {error}"))?;
 
     let mut document_names = Vec::new();
+    let mut locked_modules = Vec::new();
     let mut seen_names = HashSet::new();
     let mut board_selected = false;
     for BuildModule {
@@ -144,7 +146,12 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
             board_selected = true;
         }
 
-        let filename = module_output_name(&metadata.document, output_stem.as_deref())?;
+        let original_name = metadata.document.rsplit('/').next().unwrap_or_default();
+        let custom_stem = output_stem
+            .as_deref()
+            .map(str::trim)
+            .filter(|stem| !stem.is_empty());
+        let filename = module_output_name(original_name, custom_stem)?;
         if !seen_names.insert(filename.to_lowercase()) {
             return Err(format!(
                 "Несколько модулей используют имя файла «{filename}»."
@@ -153,6 +160,15 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
         snapshot
             .copy_file(&metadata.document, &stage.path().join(&filename))
             .map_err(|error| format!("«{}» ({}). {error}", metadata.name, version.tag.name))?;
+        // Берём имя модуля из того же тега, из которого скопирован документ.
+        // Без переименования имя файла в проекте определяется по originalName.
+        locked_modules.push(LockedModule {
+            repository: version.repository,
+            tag: version.tag.name,
+            name: metadata.name,
+            custom_name: custom_stem.map(|_| filename.clone()),
+            original_name: original_name.to_owned(),
+        });
         document_names.push(filename);
     }
 
@@ -161,8 +177,16 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
     }
     let content = project_contents(&document_names, &parameters);
     write(stage.path(), &project_name, content.as_bytes())?;
+
+    // Записываем .apclock до инициализации Git, чтобы он вошёл в коммит
+    // шаблона, когда выбран этот режим, и публиковался вместе с проектом.
+    let lock_name = format!("{name}.apclock");
+    let lock_content = project_lock::serialize(&locked_modules)
+        .map_err(|error| format!("Не удалось сформировать «{lock_name}». {error}"))?;
+    write(stage.path(), &lock_name, &lock_content)?;
     let mut project_entries = document_names;
     project_entries.push(project_name.clone());
+    project_entries.push(lock_name);
     // Подготавливаем репозиторий до публикации. При ошибке Git временная папка
     // удалится, а пользователь сможет исправить настройки и повторить сборку.
     if let Some(repository) = request.repository {
@@ -175,9 +199,8 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
     })
 }
 
-fn module_output_name(source: &str, output_stem: Option<&str>) -> Result<String, String> {
-    let original = source.rsplit('/').next().unwrap_or_default();
-    let filename = if let Some(stem) = output_stem.map(str::trim).filter(|stem| !stem.is_empty()) {
+fn module_output_name(original: &str, output_stem: Option<&str>) -> Result<String, String> {
+    let filename = if let Some(stem) = output_stem {
         if !valid_file_name(stem) {
             return Err(format!(
                 "Имя «{stem}» для файла «{original}» несовместимо с Windows и Linux."

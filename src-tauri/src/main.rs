@@ -7,6 +7,7 @@ mod git;
 mod git_settings;
 mod module_cache;
 mod project;
+mod project_lock;
 mod project_repository;
 mod settings;
 mod standard_catalog;
