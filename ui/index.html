@@ -17,6 +17,7 @@
   <script defer src="appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="existing-project.js"></script>
+  <script defer src="project-updates.js"></script>
   <script defer src="project-modes.js"></script>
 </head>
 <body>
@@ -38,6 +39,7 @@
       </div>
       <div id="existing-project-tabs" role="tablist" aria-label="Открытый проект" hidden>
         <button type="button" id="tab-overview" role="tab" aria-controls="project-overview">О проекте</button>
+        <button type="button" id="tab-updates" role="tab" aria-controls="project-updates">Обновление модулей</button>
       </div>
     </div>
   </nav>
@@ -81,6 +83,18 @@
           <ul class="opened-project-list" id="opened-project-files"></ul>
         </section>
       </div>
+    </section>
+
+    <section class="shell" id="project-updates" role="tabpanel" aria-labelledby="tab-updates" hidden>
+      <div class="project-update-toolbar">
+        <button type="button" class="secondary" id="check-project-updates">Проверить обновления</button>
+        <label class="project-update-checkbox">
+          <input type="checkbox" id="generate-project-backups" checked>
+          Генерировать .back файлы
+        </label>
+      </div>
+      <p class="hint" id="project-updates-notice" hidden></p>
+      <div class="project-update-groups" id="project-update-groups"></div>
     </section>
 
     <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
@@ -200,6 +214,42 @@
       </nav>
     </div>
   </footer>
+
+  <footer class="stage-bar" id="update-stage-bar" hidden>
+    <div class="shell stage-bar-inner">
+      <p class="stage-status" id="project-update-status" role="status" aria-atomic="true"></p>
+      <div class="stage-actions">
+        <button type="button" class="primary" id="apply-project-updates" aria-haspopup="dialog" disabled>Обновить проект</button>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="confirm-project-update" class="project-update-dialog" aria-labelledby="confirm-update-title">
+    <form method="dialog" class="project-update-dialog-form">
+      <h2 id="confirm-update-title">Подтвердите обновление проекта</h2>
+      <p id="confirm-update-backups"></p>
+      <ul class="opened-project-list" id="confirm-update-modules"></ul>
+      <div class="stage-actions">
+        <button type="submit" class="secondary" value="cancel" autofocus>Отмена</button>
+        <button type="button" class="primary" id="confirm-apply-updates">Обновить проект</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="change-module-source" class="project-update-dialog" aria-labelledby="module-source-title">
+    <form class="project-update-dialog-form" id="module-source-form">
+      <h2 id="module-source-title">Сменить источник модуля</h2>
+      <p id="module-source-name"></p>
+      <label for="module-source-input">Абсолютный путь или Git-адрес</label>
+      <input type="text" id="module-source-input" spellcheck="false" autocomplete="off" required>
+      <button type="button" class="text-button project-source-folder" id="choose-module-source">Выбрать папку…</button>
+      <p class="hint project-update-warning" id="module-source-error" role="status" hidden></p>
+      <div class="stage-actions">
+        <button type="button" class="secondary" id="cancel-module-source">Отмена</button>
+        <button type="submit" class="primary" id="save-module-source">Сохранить источник</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <form id="settings-form" class="settings-form">

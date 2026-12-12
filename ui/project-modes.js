@@ -4,6 +4,12 @@ const createProjectButton = $("create-project");
 const openProjectButton = $("open-project");
 const existingProjectTabs = [...$("existing-project-tabs").querySelectorAll('[role="tab"]')];
 
+function showExistingProjectTab(tab, focus) {
+  if (tab?.getAttribute("aria-selected") !== "true") $("workspace").scrollTop = 0;
+  activateTabs(existingProjectTabs, tab, focus);
+  $("update-stage-bar").hidden = tab?.id !== "tab-updates";
+}
+
 function showProjectMode(mode) {
   const isHome = mode === "home";
   const isCreation = mode === "create";
@@ -18,7 +24,7 @@ function showProjectMode(mode) {
   $("existing-project-tabs").hidden = !isExisting;
   $("workspace").scrollTop = 0;
   showTab(isCreation ? "project" : null, isCreation);
-  activateTabs(existingProjectTabs, isExisting ? $("tab-overview") : null, isExisting);
+  showExistingProjectTab(isExisting ? $("tab-overview") : null, isExisting);
 
   if (isHome) createProjectButton.focus();
   // Применяем изменения каталогов, сделанные вне конструктора, сохраняя черновик сборки.
@@ -36,7 +42,7 @@ async function openExistingProject() {
     });
     // При отмене диалога режим не меняется. Показываем обзор только после открытия файла.
     if (!project) return;
-    renderOpenedProject(project);
+    openProjectForUpdates(project);
     showProjectMode("existing");
   } catch (error) {
     status.textContent = String(error);
@@ -47,7 +53,7 @@ async function openExistingProject() {
   }
 }
 
-bindTabs(existingProjectTabs, (tab, focus) => activateTabs(existingProjectTabs, tab, focus));
+bindTabs(existingProjectTabs, showExistingProjectTab);
 createProjectButton.addEventListener("click", () => {
   $("project-open-status").textContent = "";
   // Пересчитываем дату при входе в форму, если приложение было открыто до смены месяца.

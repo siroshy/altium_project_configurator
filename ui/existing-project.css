@@ -21,7 +21,7 @@
   gap: 1rem;
 }
 
-.opened-project-section { display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.opened-project-section { display: grid; gap: .75rem; padding: 1rem; overflow-wrap: anywhere; }
 .opened-project-section summary { cursor: pointer; color: var(--accent); }
 .opened-project-section details[open] summary { margin-bottom: .5rem; }
 
@@ -55,6 +55,52 @@
   gap: .35rem .65rem;
 }
 
+.project-update-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.project-update-checkbox { display: inline-flex; align-items: center; gap: .5rem; }
+.project-update-checkbox input { flex: none; }
+.project-update-groups { display: grid; gap: .875rem; }
+.project-update-group { padding: .875rem 1rem; }
+.project-update-group .opened-project-list { margin-top: .75rem; }
+.project-update-group .opened-project-list > li { padding-inline: 0; }
+.project-update-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .35rem .75rem;
+  overflow-wrap: anywhere;
+}
+.project-update-row .text-button { block-size: auto; min-height: 1.75rem; }
+.project-update-tags { display: flex; flex-wrap: wrap; gap: .3rem .85rem; margin-top: .3rem; }
+.project-update-source { margin-top: .3rem; overflow-wrap: anywhere; }
+.project-update-warning { color: var(--error); }
+#project-update-status.project-update-warning { white-space: normal; overflow-wrap: anywhere; }
+
+.project-update-dialog {
+  width: min(35rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--surface);
+}
+.project-update-dialog::backdrop { background: #0a0c1180; }
+.project-update-dialog-form { display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.project-update-dialog-form .stage-actions { flex-wrap: wrap; margin-inline-start: auto; }
+.project-source-folder { justify-self: start; padding-inline: 0; min-height: 1.75rem; block-size: auto; }
+
 @media (max-width: 720px) {
   .opened-project-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .project-update-row { grid-template-columns: minmax(0, 1fr); }
+  .project-update-row .text-button { justify-self: start; padding-inline: 0; }
 }
