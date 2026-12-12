@@ -1,6 +1,6 @@
 "use strict";
 
-const defaultAccent = "#a6f1b6";
+const defaultAccent = "#0172ad";
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
 const settingsTabs = [...document.querySelectorAll("[data-settings-tab]")];
 const settingsDialog = $("settings-dialog");
@@ -27,11 +27,19 @@ function setAppearance(theme, accent) {
   const dark = theme === "dark" || (theme === "system" && systemTheme.matches);
   const root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
-  const color = /^#[0-9a-f]{6}$/i.test(accent) ? accent : defaultAccent;
+  const color = /^#[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : defaultAccent;
+  if (color === defaultAccent) {
+    for (const token of ["--accent", "--accent-fill", "--accent-ink", "--accent-hover-tint"]) {
+      root.style.removeProperty(token);
+    }
+    return;
+  }
   const channels = colorChannels(color);
+  const lightFill = luminance(channels) > .179;
   root.style.setProperty("--accent-fill", color);
-  root.style.setProperty("--accent-ink", luminance(channels) > .179 ? "#000" : "#fff");
-  const surface = getComputedStyle(root).getPropertyValue("--button-hover").trim();
+  root.style.setProperty("--accent-ink", lightFill ? "#000" : "#fff");
+  root.style.setProperty("--accent-hover-tint", lightFill ? "#fff" : "#000");
+  const surface = getComputedStyle(root).getPropertyValue("--raised").trim();
   const background = luminance(colorChannels(surface));
   const target = dark ? 255 : 0;
   let foreground = channels;

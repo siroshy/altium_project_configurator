@@ -14,9 +14,7 @@
       <img class="brand-mark" src="assets/chip.png" alt="">
       <div class="brand">Altium<span> Project Configurator</span></div>
       <div class="environment">Designer 24</div>
-      <button type="button" class="secondary settings-trigger" id="open-settings" aria-haspopup="dialog" disabled>
-        <span aria-hidden="true">⚙</span> Настройки
-      </button>
+      <button type="button" class="text-button settings-trigger" id="open-settings" aria-haspopup="dialog" disabled>Настройки</button>
     </div>
   </header>
 
@@ -31,21 +29,19 @@
 
   <main class="workspace" id="workspace">
     <section class="shell" id="home" role="tabpanel" aria-labelledby="tab-home">
-      <div class="hero">
-        <p>Выберите версии схемных листов и шаблон платы из подключённых каталогов. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
-        <figure class="panel board-feature">
-          <img src="assets/default-pcb.png" alt="Предпросмотр стандартной двухслойной платы">
-          <figcaption><span>Стандартная плата</span><code data-default-tag>0.0.1</code></figcaption>
-        </figure>
-      </div>
+      <p class="home-intro">Выберите версии схемных листов и шаблон платы из подключённых каталогов. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
+      <figure class="board-feature">
+        <img src="assets/default-pcb.png" alt="Предпросмотр стандартной двухслойной платы">
+        <figcaption>Стандартная плата <code data-default-tag>0.0.1</code></figcaption>
+      </figure>
     </section>
 
     <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
       <form id="project-form">
         <div class="parameter-toolbar">
-          <button type="button" class="secondary" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Дополнительные поля</button>
+          <button type="button" class="text-button" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Дополнительные поля</button>
         </div>
-        <div class="panel project-parameters" hidden>
+        <div class="project-parameters" hidden>
           <table class="parameter-table" aria-label="Шаблонные поля проекта">
             <thead>
               <tr><th scope="col">Параметр</th><th scope="col">Ключ Altium</th><th scope="col">Значение</th></tr>
@@ -63,7 +59,7 @@
         <div class="catalog-main">
           <div class="module-toolbar">
             <details id="catalog-filter" class="catalog-filter">
-              <summary class="secondary" id="catalog-filter-summary">
+              <summary id="catalog-filter-summary">
                 Каталоги <span id="catalog-count" class="module-count" hidden></span>
               </summary>
               <div id="catalogs" class="panel catalog-options"></div>
@@ -94,7 +90,7 @@
             <div id="modules-unclassified" class="module-grid"></div>
           </section>
         </div>
-        <aside class="panel selection">
+        <aside class="selection">
           <h2>Состав проекта</h2>
           <div id="selection" class="selection-list"></div>
         </aside>
@@ -103,7 +99,7 @@
 
     <section class="shell" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
       <div class="save-layout">
-        <div class="panel form-panel">
+        <div class="form-panel">
           <label for="destination">Родительская папка</label>
           <div class="input-with-button">
             <input id="destination" type="text" readonly placeholder="Папка не выбрана">
@@ -111,7 +107,7 @@
           </div>
           <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
         </div>
-        <aside class="panel selection">
+        <aside class="selection">
           <h2>Файлы проекта</h2>
           <div id="save-summary" class="selection-list"></div>
         </aside>
@@ -156,7 +152,7 @@
             <div>
               <label for="settings-accent">Акцентный цвет</label>
               <div class="settings-accent">
-                <input type="color" id="settings-accent" value="#a6f1b6">
+                <input type="color" id="settings-accent" value="#0172ad">
                 <output id="accent-value" for="settings-accent"></output>
                 <button type="button" class="text-button" id="reset-accent">Сбросить</button>
               </div>

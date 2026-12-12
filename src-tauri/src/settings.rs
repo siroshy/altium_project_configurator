@@ -31,7 +31,7 @@ impl Default for UserSettings {
     fn default() -> Self {
         Self {
             theme: Theme::Dark,
-            accent: "#a6f1b6".into(),
+            accent: "#0172ad".into(),
             project_directory: None,
             catalogs: Vec::new(),
             cache_modules: false,
