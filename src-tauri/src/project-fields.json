@@ -56,7 +56,7 @@
   {
     "label": "Шаблон",
     "fields": [
-      {"key": "t_TemplateVersion", "label": "Версия шаблона проекта", "defaultValue": "2.1", "readOnly": true}
+      {"key": "t_TemplateVersion", "label": "Версия шаблона проекта", "defaultValue": "2.1", "readOnly": true, "hidden": true}
     ]
   }
 ]

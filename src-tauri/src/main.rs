@@ -91,7 +91,7 @@ async fn load_standard_catalog(app: AppHandle) -> Result<Catalog, String> {
 
 #[tauri::command]
 fn project_fields() -> Vec<project::ProjectFieldGroup> {
-    project::fields()
+    project::visible_fields()
 }
 
 #[tauri::command]

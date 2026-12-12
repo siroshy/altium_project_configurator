@@ -32,11 +32,24 @@ struct ProjectField {
     project_specific: bool,
     #[serde(default)]
     default_to_current_month: bool,
+    #[serde(default, skip_serializing)]
+    hidden: bool,
 }
 
-pub fn fields() -> Vec<ProjectFieldGroup> {
+fn fields() -> Vec<ProjectFieldGroup> {
     serde_json::from_str(include_str!("project-fields.json"))
         .expect("bundled project fields must match the schema")
+}
+
+pub fn visible_fields() -> Vec<ProjectFieldGroup> {
+    // Интерфейс получает только видимые поля и группы с полями. Для записи проекта
+    // project_parameters читает полную схему, включая служебные параметры.
+    let mut groups = fields();
+    for group in &mut groups {
+        group.fields.retain(|field| !field.hidden);
+    }
+    groups.retain(|group| !group.fields.is_empty());
+    groups
 }
 
 pub fn remove_project_specific_defaults(defaults: &mut HashMap<String, String>) {

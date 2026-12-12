@@ -243,6 +243,20 @@ fn preserves_existing_project_and_rejects_a_moved_tag() {
 }
 
 #[test]
+fn omits_template_version_and_its_group_from_the_project_fields_command() {
+    let groups = serde_json::to_value(crate::project_fields()).unwrap();
+    let groups = groups.as_array().unwrap();
+    assert!(!groups.is_empty());
+    for group in groups {
+        let fields = group["fields"].as_array().unwrap();
+        assert!(!fields.is_empty());
+        assert!(fields
+            .iter()
+            .all(|field| field["key"] != "t_TemplateVersion"));
+    }
+}
+
+#[test]
 fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
