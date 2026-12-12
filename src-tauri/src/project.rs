@@ -59,11 +59,18 @@ pub fn visible_fields() -> Vec<ProjectFieldGroup> {
     groups
 }
 
-pub fn parameter_labels() -> HashMap<String, String> {
+pub fn parameter_labels() -> HashMap<String, Option<String>> {
+    // У скрытого параметра есть запись без подписи. Это позволяет обзору
+    // отличить служебные поля схемы от пользовательских параметров Altium.
     fields()
         .into_iter()
         .flat_map(|group| group.fields)
-        .map(|field| (field.key.to_ascii_lowercase(), field.label))
+        .map(|field| {
+            (
+                field.key.to_ascii_lowercase(),
+                (!field.hidden).then_some(field.label),
+            )
+        })
         .collect()
 }
 

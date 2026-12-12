@@ -38,6 +38,65 @@ fn git_fixture(repository: &Path, args: &[&str]) -> String {
         .to_owned()
 }
 
+#[test]
+fn shows_release_status_from_tags_at_head_and_hides_internal_parameters() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let project_file = root.join("Controller.PrjPcb");
+    fs::write(
+        &project_file,
+        "[Parameter1]\nName=t_TEMPLATEVERSION\nValue=2.1\n[Parameter2]\nName=Reviewer\nValue=Инженер\n",
+    ).unwrap();
+    let overview = || {
+        serde_json::to_value(crate::existing_project::open(project_file.clone()).unwrap()).unwrap()
+    };
+
+    let project = overview();
+    assert!(project["git"].is_null());
+    let parameters = project["parameters"].as_array().unwrap();
+    assert!(parameters
+        .iter()
+        .all(|parameter| parameter["value"] != "2.1"));
+    assert!(parameters
+        .iter()
+        .any(|parameter| parameter["label"] == "Reviewer"));
+
+    git_fixture(root, &["init", "--template=", "-q"]);
+    git_fixture(root, &["symbolic-ref", "HEAD", "refs/heads/release"]);
+    let empty = overview();
+    assert_eq!(empty["git"]["branch"], "release");
+    assert!(empty["git"]["commit"].is_null());
+
+    git_fixture(root, &["add", "--", "Controller.PrjPcb"]);
+    git_fixture(root, &["commit", "-qm", "Первый выпуск"]);
+    let initial = overview();
+    let commit = &initial["git"]["commit"];
+    assert_eq!(initial["git"]["branch"], "release");
+    assert_eq!(commit["subject"], "Первый выпуск");
+    assert_eq!(
+        commit["shortHash"],
+        git_fixture(root, &["rev-parse", "--short", "HEAD"])
+    );
+    assert_eq!(
+        commit["committedAt"],
+        git_fixture(root, &["log", "-1", "--format=%cI"])
+    );
+    assert_eq!(commit["tagged"], false);
+
+    git_fixture(root, &["tag", "-am", "Выпуск", "v1"]);
+    assert_eq!(overview()["git"]["commit"]["tagged"], true);
+    git_fixture(
+        root,
+        &["commit", "--allow-empty", "-qm", "Следующая версия"],
+    );
+    assert_eq!(overview()["git"]["commit"]["tagged"], false);
+
+    git_fixture(root, &["checkout", "--detach", "v1", "--"]);
+    let detached = overview();
+    assert!(detached["git"]["branch"].is_null());
+    assert_eq!(detached["git"]["commit"]["tagged"], true);
+}
+
 fn module(path: &Path, filename: &str, kind: &str) {
     fs::create_dir_all(path.join("metadata")).unwrap();
     git_fixture(path, &["init", "--template=", "-q"]);

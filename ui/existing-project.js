@@ -14,6 +14,7 @@ function renderOpenedProject(project) {
     const list = parameter.primary ? primary : extra;
     list.append(element("dt", "", parameter.label), element("dd", "", parameter.value));
   }
+  appendProjectGitParameters(primary, project.git);
   $("opened-project-extra").hidden = !extra.childElementCount;
   $("opened-project-parameters").replaceChildren(primary);
   $("opened-project-extra-parameters").replaceChildren(extra);
@@ -33,4 +34,34 @@ function renderOpenedProject(project) {
     files.append(item);
   }
   $("opened-project-files").replaceChildren(files);
+}
+
+function appendProjectGitParameters(list, git) {
+  const commit = git?.commit;
+  const hasReleaseStatus = git && (!commit || commit.tagged !== null);
+  const releaseStatus = hasReleaseStatus ? (commit?.tagged ? "Выпущен" : "В разработке") : "—";
+  const branch = git?.branch ?? (commit ? "HEAD (без ветки)" : "—");
+  const date = element("dd", "", "—");
+  const lastCommit = element("dd", "", git ? "Нет коммитов" : "—");
+
+  if (commit) {
+    // Время из Git содержит записанное при коммите смещение. Показываем
+    // тот же момент в локальном часовом поясе пользователя.
+    const timestamp = new Date(commit.committedAt);
+    if (Number.isFinite(timestamp.getTime())) {
+      const localDate = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short" });
+      const time = element("time", "", localDate.format(timestamp));
+      time.dateTime = commit.committedAt;
+      date.replaceChildren(time);
+    }
+    lastCommit.replaceChildren(element("code", "", commit.shortHash));
+    if (commit.subject) lastCommit.append(" ", commit.subject);
+  }
+
+  list.append(
+    element("dt", "", "Статус выпуска"), element("dd", "", releaseStatus),
+    element("dt", "", "Дата последнего изменения"), date,
+    element("dt", "", "Ветка Git"), element("dd", "", branch),
+    element("dt", "", "Последний коммит"), lastCommit,
+  );
 }

@@ -8,6 +8,7 @@ mod git_settings;
 mod module_cache;
 mod project;
 mod project_document;
+mod project_git;
 mod project_lock;
 mod project_repository;
 mod project_update_files;

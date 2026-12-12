@@ -1,6 +1,7 @@
 use crate::{
     project,
     project_document::{document_exists, matches_root_file, ProjectDocument},
+    project_git::ProjectGitInfo,
     project_lock::{self, LockedModule, ProjectLock},
     storage::sha256_hex,
 };
@@ -21,6 +22,7 @@ pub struct OpenedProject {
     notes: Vec<String>,
     lock_error: Option<String>,
     lock_hash: Option<String>,
+    git: Option<ProjectGitInfo>,
 }
 
 #[derive(Serialize)]
@@ -161,6 +163,7 @@ impl ExistingProject {
         );
         OpenedProject {
             file_name,
+            git: ProjectGitInfo::read(directory),
             project_file: self.project_file,
             parameters,
             files,
@@ -237,13 +240,24 @@ fn project_parameters(project_name: &str, values: &[(String, String)]) -> Vec<Pr
             primary: true,
         });
     }
-    parameters.extend(values.iter().zip(used).filter(|(_, used)| !used).map(
-        |((key, value), _)| ProjectParameter {
-            label: labels.get(&key.to_ascii_lowercase()).unwrap_or(key).clone(),
-            value: value.clone(),
-            primary: false,
-        },
-    ));
+    parameters.extend(
+        values
+            .iter()
+            .zip(used)
+            .filter(|(_, used)| !used)
+            .filter_map(|((key, value), _)| {
+                let label = match labels.get(&key.to_ascii_lowercase()) {
+                    Some(Some(label)) => label,
+                    Some(None) => return None,
+                    None => key,
+                };
+                Some(ProjectParameter {
+                    label: label.clone(),
+                    value: value.clone(),
+                    primary: false,
+                })
+            }),
+    );
     parameters
 }
 
