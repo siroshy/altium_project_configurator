@@ -20,6 +20,7 @@ pub struct OpenedProject {
     modules: Vec<LockedModule>,
     notes: Vec<String>,
     lock_error: Option<String>,
+    lock_hash: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -83,7 +84,7 @@ impl ExistingProject {
             .expect("project file has a parent")
     }
 
-    fn overview(self) -> OpenedProject {
+    pub fn overview(self) -> OpenedProject {
         let directory = self.directory();
         let file_name = file_name(&self.project_file);
         let lock_error = match &self.lock {
@@ -163,6 +164,12 @@ impl ExistingProject {
             project_file: self.project_file,
             parameters,
             files,
+            lock_hash: self
+                .lock
+                .as_ref()
+                .ok()
+                .and_then(Option::as_ref)
+                .map(|(_, bytes)| sha256_hex(bytes)),
             modules: self
                 .lock
                 .ok()
@@ -200,12 +207,18 @@ fn project_parameters(project_name: &str, values: &[(String, String)]) -> Vec<Pr
         ),
         (
             "Автор / разработчик",
-            &["s_developer", "author", "developer", "designer"],
+            &["s_developer", "p_author", "author", "developer", "designer"],
             "—",
         ),
         (
             "Дата разработки",
-            &["s_datedeveloped", "date", "datecreated", "creationdate"],
+            &[
+                "s_datedeveloped",
+                "p_date",
+                "date",
+                "datecreated",
+                "creationdate",
+            ],
             "—",
         ),
     ] {
@@ -224,13 +237,13 @@ fn project_parameters(project_name: &str, values: &[(String, String)]) -> Vec<Pr
             primary: true,
         });
     }
-    parameters.extend(values.iter().zip(used).filter_map(|((key, value), used)| {
-        (!used).then(|| ProjectParameter {
+    parameters.extend(values.iter().zip(used).filter(|(_, used)| !used).map(
+        |((key, value), _)| ProjectParameter {
             label: labels.get(&key.to_ascii_lowercase()).unwrap_or(key).clone(),
             value: value.clone(),
             primary: false,
-        })
-    }));
+        },
+    ));
     parameters
 }
 

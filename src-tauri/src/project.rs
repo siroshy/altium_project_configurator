@@ -2,6 +2,7 @@ use crate::{
     catalog::{ModuleType, ModuleVersion},
     project_lock::{self, LockedModule},
     project_repository::RepositoryInit,
+    storage::sha256_file,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -168,6 +169,8 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
         snapshot
             .copy_file(&metadata.document, &stage.path().join(&filename))
             .map_err(|error| format!("«{}» ({}). {error}", metadata.name, version.tag.name))?;
+        let sha256 = sha256_file(&stage.path().join(&filename))
+            .map_err(|error| format!("Не удалось вычислить хеш «{filename}». {error}"))?;
         // Берём имя модуля из того же тега, из которого скопирован документ.
         // Без переименования имя файла в проекте определяется по originalName.
         locked_modules.push(LockedModule {
@@ -176,6 +179,7 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
             name: metadata.name,
             custom_name: custom_stem.map(|_| filename.clone()),
             original_name: original_name.to_owned(),
+            sha256: Some(sha256),
         });
         document_names.push(filename);
     }
@@ -362,7 +366,7 @@ fn target_exists(target: &Path) -> String {
     )
 }
 
-fn valid_file_name(name: &str) -> bool {
+pub fn valid_file_name(name: &str) -> bool {
     let stem = name
         .split('.')
         .next()

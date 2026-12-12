@@ -1,14 +1,18 @@
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
-    io::{ErrorKind, Read},
+    io::{self, ErrorKind, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
 use tempfile::TempDir;
 
 const SNAPSHOT_REF: &str = "refs/tags/configurator-snapshot";
 const LFS_HEADER: &[u8] = b"version https://git-lfs.github.com/spec/v1\n";
+const TAG_QUERY_TIMEOUT: Duration = Duration::from_secs(20);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,7 +61,7 @@ pub fn repository_address(value: &str) -> Result<&str, String> {
 }
 
 pub fn tags(repository: &str) -> Result<Vec<Tag>, String> {
-    let output = git(
+    let output = git_with_timeout(
         &std::env::temp_dir(),
         &[
             "ls-remote",
@@ -67,6 +71,7 @@ pub fn tags(repository: &str) -> Result<Vec<Tag>, String> {
             "--",
             repository,
         ],
+        TAG_QUERY_TIMEOUT,
     )?;
     let output = String::from_utf8_lossy(&output);
     Ok(output
@@ -108,7 +113,7 @@ impl Snapshot {
                     .is_ok_and(|id| String::from_utf8_lossy(&id).trim() == tag.object_id)
         }) {
             if verify_cached_tag {
-                let remote = git(
+                let remote = git_with_timeout(
                     &std::env::temp_dir(),
                     &[
                         "ls-remote",
@@ -118,6 +123,7 @@ impl Snapshot {
                         repository,
                         &reference,
                     ],
+                    TAG_QUERY_TIMEOUT,
                 );
                 if remote.is_ok_and(|output| {
                     !String::from_utf8_lossy(&output).lines().any(|line| {
@@ -147,7 +153,7 @@ impl Snapshot {
             &["init", "--bare", "--quiet", "--template=", object_format],
         )?;
         let refspec = format!("{reference}:{SNAPSHOT_REF}");
-        git(
+        git_with_timeout(
             directory.path(),
             &[
                 "fetch",
@@ -159,6 +165,7 @@ impl Snapshot {
                 repository,
                 &refspec,
             ],
+            FETCH_TIMEOUT,
         )?;
         let fetched = git(directory.path(), &["rev-parse", SNAPSHOT_REF])?;
         if String::from_utf8_lossy(&fetched).trim() != tag.object_id {
@@ -265,16 +272,65 @@ pub(crate) fn git(directory: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
 }
 
 fn git_output(command: &mut Command) -> Result<Vec<u8>, String> {
-    let output = command.output().map_err(|error| {
-        if error.kind() == ErrorKind::NotFound {
-            "Git не найден. Установите Git и добавьте его в PATH.".to_owned()
-        } else {
-            format!("Не удалось запустить Git. {error}")
-        }
-    })?;
+    let output = command.output().map_err(start_error)?;
     if output.status.success() {
         return Ok(output.stdout);
     }
-    let diagnostic = String::from_utf8_lossy(&output.stderr);
-    Err(format!("Git завершился с ошибкой. {}", diagnostic.trim()))
+    Err(git_error(&output.stderr))
+}
+
+fn git_with_timeout(directory: &Path, args: &[&str], timeout: Duration) -> Result<Vec<u8>, String> {
+    let log_error = |error| format!("Не удалось прочитать вывод Git. {error}");
+    let mut stdout = tempfile::tempfile().map_err(log_error)?;
+    let mut stderr = tempfile::tempfile().map_err(log_error)?;
+    // Временные файлы позволяют остановить ожидание, даже если SSH или другой
+    // дочерний процесс Git удерживает открытый вывод после остановки команды.
+    let mut child = command(directory, args)
+        .stdin(Stdio::null())
+        .stdout(stdout.try_clone().map_err(log_error)?)
+        .stderr(stderr.try_clone().map_err(log_error)?)
+        .spawn()
+        .map_err(start_error)?;
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().map_err(log_error)? {
+            let mut output = Vec::new();
+            let stream = if status.success() {
+                &mut stdout
+            } else {
+                &mut stderr
+            };
+            stream
+                .seek(SeekFrom::Start(0))
+                .and_then(|_| stream.read_to_end(&mut output))
+                .map_err(log_error)?;
+            return if status.success() {
+                Ok(output)
+            } else {
+                Err(git_error(&output))
+            };
+        }
+        if started.elapsed() >= timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!(
+                "Git не ответил за {} с. Проверьте адрес и доступ к репозиторию.",
+                timeout.as_secs()
+            ));
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn start_error(error: io::Error) -> String {
+    if error.kind() == ErrorKind::NotFound {
+        "Git не найден. Установите Git и добавьте его в PATH.".to_owned()
+    } else {
+        format!("Не удалось запустить Git. {error}")
+    }
+}
+
+fn git_error(stderr: &[u8]) -> String {
+    let diagnostic = String::from_utf8_lossy(stderr);
+    format!("Git завершился с ошибкой. {}", diagnostic.trim())
 }

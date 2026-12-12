@@ -11,6 +11,9 @@ pub struct LockedModule {
     pub name: String,
     pub custom_name: Option<String>,
     pub original_name: String,
+    // В ранних файлах формата 1 хеша нет. Для них используем исходный тег Git.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
 }
 
 impl LockedModule {

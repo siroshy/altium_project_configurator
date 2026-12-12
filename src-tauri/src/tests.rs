@@ -9,6 +9,9 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
 
+#[path = "project_update_tests.rs"]
+mod project_update_tests;
+
 fn git_fixture(repository: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(repository)
@@ -159,6 +162,7 @@ fn renames_only_project_outputs_and_checks_filename_collisions() {
 
     let lock: serde_json::Value =
         serde_json::from_slice(&fs::read(output.join("Controller.apclock")).unwrap()).unwrap();
+    let sha256 = crate::storage::sha256_hex(b"second version");
     assert_eq!(
         lock,
         json!({
@@ -169,21 +173,24 @@ fn renames_only_project_outputs_and_checks_filename_collisions() {
                     "tag": "v2.0.0",
                     "name": "Тестовый модуль",
                     "customName": "Плата.v2.PcbDoc",
-                    "originalName": "Board.PcbDoc"
+                    "originalName": "Board.PcbDoc",
+                    "sha256": sha256
                 },
                 {
                     "repository": first_repo,
                     "tag": "v2.0.0",
                     "name": "Тестовый модуль",
                     "customName": "Power.SchDoc",
-                    "originalName": "Sheet.SchDoc"
+                    "originalName": "Sheet.SchDoc",
+                    "sha256": sha256
                 },
                 {
                     "repository": second_repo,
                     "tag": "v2.0.0",
                     "name": "Тестовый модуль",
                     "customName": null,
-                    "originalName": "Sheet.SchDoc"
+                    "originalName": "Sheet.SchDoc",
+                    "sha256": sha256
                 }
             ]
         })

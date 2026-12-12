@@ -10,6 +10,8 @@ mod project;
 mod project_document;
 mod project_lock;
 mod project_repository;
+mod project_update_files;
+mod project_updates;
 mod settings;
 mod standard_catalog;
 mod storage;
@@ -65,6 +67,37 @@ async fn pick_existing_project(
     };
     let path = location.into_path().map_err(|error| error.to_string())?;
     background(move || existing_project::open(path).map(Some)).await
+}
+
+#[tauri::command]
+async fn check_project_updates(
+    app: AppHandle,
+    project_file: PathBuf,
+    cache_modules: Option<bool>,
+) -> Result<project_updates::UpdateCheck, String> {
+    with_module_cache(app, cache_modules, move |cache| {
+        project_updates::check(project_file, cache)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn update_existing_project(
+    app: AppHandle,
+    request: project_updates::UpdateRequest,
+    cache_modules: Option<bool>,
+) -> Result<OpenedProject, String> {
+    with_module_cache(app, cache_modules, move |cache| {
+        project_updates::apply(request, cache)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn change_module_repository(
+    change: project_updates::RepositoryChange,
+) -> Result<OpenedProject, String> {
+    background(move || project_updates::change_repository(change)).await
 }
 
 #[tauri::command]
@@ -221,6 +254,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pick_catalogs,
             pick_existing_project,
+            check_project_updates,
+            update_existing_project,
+            change_module_repository,
             pick_destination,
             read_catalog,
             load_standard_catalog,
