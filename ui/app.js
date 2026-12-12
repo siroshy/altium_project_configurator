@@ -519,6 +519,12 @@ function renderProjectFields(groups) {
       body.append(row);
     }
   }
+  // Схема задаёт порядок записи параметров в .PrjPcb. В форме показываем дату
+  // в группе «Проект», сразу после версии и до раздела «Ответственные».
+  const projectVersionRow = $("field-p_Version")?.closest("tr");
+  const developmentDateRow = $("field-s_DateDeveloped")?.closest("tr");
+  if (projectVersionRow && developmentDateRow) projectVersionRow.after(developmentDateRow);
+
   document.querySelector(".project-parameters").hidden = false;
   renderSummary();
 }
