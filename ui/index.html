@@ -7,12 +7,12 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="project-modes.css">
+  <script defer src="window-input.js"></script>
   <script defer src="app.js"></script>
   <script defer src="theme-palettes.js"></script>
   <script defer src="appearance.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="project-modes.js"></script>
-  <script defer src="window-input.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -20,7 +20,7 @@
       <img class="brand-mark" src="assets/chip.png" alt="">
       <div class="brand">Altium<span> Project Configurator</span></div>
       <div class="environment">Designer 24</div>
-      <button type="button" class="text-button settings-trigger" id="open-settings" aria-haspopup="dialog" disabled>Настройки</button>
+      <button type="button" class="settings-trigger" id="open-settings" title="Настройки" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settings-dialog" disabled></button>
     </div>
   </header>
 

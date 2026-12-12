@@ -44,6 +44,9 @@ button:disabled { opacity: .48; cursor: default; }
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+:root:is([data-window-inactive], [data-pointer-input]) :where(.settings-trigger, [role="tab"]):focus {
+  outline: none;
+}
 .primary, .secondary, .text-button {
   display: inline-flex;
   align-items: center;
@@ -104,7 +107,33 @@ label { font-weight: 500; }
 .brand { color: var(--heading); font-weight: 650; }
 .brand span { font-weight: 500; }
 .environment { margin-left: auto; color: var(--quiet); font-size: .8125rem; white-space: nowrap; }
-.settings-trigger { white-space: nowrap; }
+.settings-trigger {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text);
+  background: transparent;
+}
+.settings-trigger::before {
+  inline-size: 24px;
+  block-size: 24px;
+  background: currentColor;
+  mask: url("assets/account.svg") center / contain no-repeat;
+  content: "";
+}
+.settings-trigger[data-pointer-hover]:enabled { background: var(--raised); color: var(--raised-text); }
+@media (forced-colors: active) {
+  .settings-trigger::before {
+    /* Системный цвет текста кнопки сохраняет контраст силуэта SVG с её фоном. */
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 
 .main-nav {
   grid-area: nav;
@@ -130,7 +159,7 @@ label { font-weight: 500; }
   background: transparent;
   white-space: nowrap;
 }
-.main-nav button:hover { color: var(--accent); }
+.main-nav .project-home-button:hover, .main-nav button[data-pointer-hover] { color: var(--accent); }
 .main-nav button[aria-selected="true"] {
   border-color: var(--accent);
   color: var(--accent);
@@ -276,8 +305,8 @@ label { font-weight: 500; }
   background: transparent;
   white-space: nowrap;
 }
-.tabs button:hover, .tabs button[aria-selected="true"] { color: var(--accent); }
-.tabs button[aria-selected="true"] { border-color: var(--accent); }
+.tabs button[data-pointer-hover] { color: var(--accent); }
+.tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .tabs button:focus-visible { outline-offset: -1px; }
 .module-tabs { display: flex; gap: 20px; margin: 9px 0 14px; }
 .module-count {

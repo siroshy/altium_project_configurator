@@ -121,6 +121,7 @@ $("open-settings").addEventListener("click", () => {
   renderSettingsCatalogs();
   renderDefaultFields();
   setSettingsStatus(settingsLoadError, settingsLoadError ? "error" : "");
+  clearNavigationHover();
   settingsDialog.showModal();
   $("settings-tab-interface").focus();
 });
@@ -131,6 +132,7 @@ settingsDialog.addEventListener("cancel", (event) => {
   if (settingsBusy) event.preventDefault();
 });
 settingsDialog.addEventListener("close", () => {
+  clearNavigationHover();
   settingsCatalogs.clear();
   applySavedAppearance(userSettings);
   $("open-settings").focus();
