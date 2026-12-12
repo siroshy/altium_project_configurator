@@ -1,7 +1,8 @@
 use crate::{
-    catalog::{Catalog, ModulePreview, ModuleVersion},
+    catalog::{CatalogImport, ModulePreview, ModuleVersion},
     git, module_cache, project,
     settings::UserSettings,
+    workspace::WorkspaceSettings,
 };
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
@@ -69,7 +70,7 @@ fn catalog(path: &Path, repository: &str) -> String {
         .to_string(),
     )
     .unwrap();
-    let value = serde_json::to_value(Catalog::from_file(path).unwrap()).unwrap();
+    let value = serde_json::to_value(CatalogImport::from_file(path).unwrap()).unwrap();
     value["repositories"][0].as_str().unwrap().to_owned()
 }
 
@@ -103,8 +104,14 @@ fn assembles_two_catalogs_with_tagged_schematics_and_default_pcb() {
     let root = workspace.path();
     module(&root.join("first"), "Первый.SchDoc", "schematic");
     module(&root.join("second"), "Second.SchDoc", "schematic");
-    let first = catalog(&root.join("first.json"), "./first");
-    let second = catalog(&root.join("second.json"), "second");
+    let first = catalog(
+        &root.join("first.json"),
+        root.join("first").to_str().unwrap(),
+    );
+    let second = catalog(
+        &root.join("second.json"),
+        root.join("second").to_str().unwrap(),
+    );
     let old = selected(&first, "v1.0.0");
     let current = selected(&second, "v2.0.0");
     let version: ModuleVersion = serde_json::from_value(old.clone()).unwrap();
@@ -256,6 +263,122 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
     assert_eq!(
         serde_json::to_value(UserSettings::load(&directory).unwrap()).unwrap(),
         preferences
+    );
+}
+
+#[test]
+fn rejects_relative_repository_paths_in_catalogs() {
+    for relative in [
+        "module",
+        "./module",
+        "../module",
+        "C:module",
+        "file://./module",
+    ] {
+        let contents = json!({
+            "schemaVersion": 1,
+            "name": "Каталог",
+            "repositories": [{"url": relative}]
+        });
+        assert!(
+            CatalogImport::from_contents(contents.to_string()).is_err(),
+            "{relative}"
+        );
+    }
+
+    for remote in [
+        "https://git.example.com/module.git",
+        "git@git.example.com:modules/module.git",
+    ] {
+        assert_eq!(git::repository_address(remote).unwrap(), remote);
+    }
+}
+
+#[test]
+fn saves_catalog_copies_independently_of_originals_and_deletes_only_managed_files() {
+    let workspace = tempfile::tempdir().unwrap();
+    let directory = workspace.path().join(".altium_pc");
+    let source = workspace.path().join("Каталог.json");
+    let repository = "https://git.example.com/module.git";
+    let contents = format!(
+        "\u{feff}{}\r\n",
+        serde_json::to_string_pretty(&json!({
+            "schemaVersion": 1,
+            "name": "Каталог",
+            "repositories": [{"url": repository}]
+        }))
+        .unwrap()
+    );
+    fs::write(&source, &contents).unwrap();
+    let import = CatalogImport::from_file(&source).unwrap();
+    let mut settings = UserSettings::default();
+    settings.catalogs.push(import.catalog.id.clone());
+    let saved = directory
+        .join("catalogs")
+        .join(format!("{}.json", import.catalog.id));
+    WorkspaceSettings::save(&directory, &settings, vec![import.contents]).unwrap();
+    assert_eq!(fs::read(&saved).unwrap(), contents.as_bytes());
+    let moved_source = source.with_extension("original");
+    fs::rename(&source, &moved_source).unwrap();
+    let restored = serde_json::to_value(WorkspaceSettings::load(&directory).unwrap()).unwrap();
+    assert_eq!(restored["catalogs"][0]["repositories"][0], repository);
+    assert_eq!(restored["settings"]["catalogs"][0], import.catalog.id);
+
+    let invalid = serde_json::from_value(json!({"projectDirectory": "relative"})).unwrap();
+    assert!(WorkspaceSettings::save(&directory, &invalid, vec![]).is_err());
+    assert!(saved.is_file());
+    assert_eq!(
+        UserSettings::load(&directory).unwrap().catalogs,
+        settings.catalogs
+    );
+
+    settings.catalogs.clear();
+    WorkspaceSettings::save(&directory, &settings, vec![]).unwrap();
+    assert!(!saved.exists());
+    assert_eq!(fs::read(moved_source).unwrap(), contents.as_bytes());
+}
+
+#[test]
+fn migrates_legacy_catalog_paths_and_keeps_rejected_catalogs_removable() {
+    let workspace = tempfile::tempdir().unwrap();
+    let directory = workspace.path().join(".altium_pc");
+    let valid = workspace.path().join("valid.json");
+    catalog(&valid, "https://git.example.com/module.git");
+    let relative = workspace.path().join("relative.json");
+    fs::write(
+        &relative,
+        json!({
+            "schemaVersion": 1,
+            "name": "Каталог",
+            "repositories": [{"url": "./module"}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut settings = UserSettings::default();
+    settings.catalogs = [&valid, &relative]
+        .into_iter()
+        .map(|path| path.to_str().unwrap().to_owned())
+        .collect();
+    settings.save(&directory).unwrap();
+    let state = serde_json::to_value(WorkspaceSettings::load(&directory).unwrap()).unwrap();
+    let imported = state["catalogs"][0]["id"].as_str().unwrap();
+    assert_eq!(state["settings"]["catalogs"][0], imported);
+    assert!(directory
+        .join("catalogs")
+        .join(format!("{imported}.json"))
+        .is_file());
+    assert!(state["catalogs"][1]["error"]
+        .as_str()
+        .unwrap()
+        .contains("абсолютный путь"));
+
+    settings.catalogs = vec![imported.into()];
+    WorkspaceSettings::save(&directory, &settings, vec![]).unwrap();
+    assert!(relative.is_file());
+    assert_eq!(
+        UserSettings::load(&directory).unwrap().catalogs,
+        settings.catalogs
     );
 }
 

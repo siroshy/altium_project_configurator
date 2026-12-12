@@ -1,7 +1,8 @@
-use crate::{git, settings::write_json};
-use sha2::{Digest, Sha256};
+use crate::{
+    git,
+    storage::{sha256_hex, write_json},
+};
 use std::{
-    fmt::Write,
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -15,7 +16,7 @@ pub fn tags(
     let path = directory.map(|directory| {
         directory
             .join("tags")
-            .join(cache_key(repository.as_bytes()))
+            .join(sha256_hex(repository.as_bytes()))
             .with_extension("json")
     });
     match git::tags(repository) {
@@ -36,15 +37,7 @@ pub fn tags(
 pub fn snapshot_path(directory: &Path, repository: &str, tag: &git::Tag) -> PathBuf {
     let key = serde_json::to_vec(&(repository, &tag.name, &tag.object_id))
         .expect("snapshot cache key consists of strings");
-    directory.join("snapshots").join(cache_key(&key))
-}
-
-fn cache_key(value: &[u8]) -> String {
-    let mut key = String::with_capacity(64);
-    for byte in Sha256::digest(value) {
-        write!(key, "{byte:02x}").expect("writing to a String cannot fail");
-    }
-    key
+    directory.join("snapshots").join(sha256_hex(&key))
 }
 
 pub fn clear(directory: &Path) -> Result<(), String> {

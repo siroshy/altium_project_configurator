@@ -1,8 +1,9 @@
+use crate::storage::write_json;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs,
-    io::{self, ErrorKind},
+    io::ErrorKind,
     path::{Path, PathBuf},
 };
 
@@ -21,7 +22,7 @@ pub struct UserSettings {
     theme: Theme,
     accent: String,
     project_directory: Option<PathBuf>,
-    catalogs: Vec<String>,
+    pub catalogs: Vec<String>,
     cache_modules: bool,
     project_defaults: HashMap<String, String>,
 }
@@ -70,14 +71,4 @@ impl UserSettings {
         write_json(directory.join("settings.json").as_path(), self)
             .map_err(|error| format!("Не удалось сохранить настройки. {error}"))
     }
-}
-
-pub fn write_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
-    let directory = path.parent().expect("JSON file path must have a parent");
-    fs::create_dir_all(directory)?;
-    let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
-    serde_json::to_writer(temporary.as_file_mut(), value)?;
-    temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| error.error)?;
-    Ok(())
 }

@@ -20,20 +20,20 @@
     </div>
   </header>
 
-  <nav class="tabs" aria-label="Вкладки конструктора">
-    <div class="shell tabs-inner" role="tablist">
-      <button id="tab-home" role="tab" aria-controls="home" data-tab="home">Домашняя</button>
-      <button id="tab-project" role="tab" aria-controls="project" data-tab="project">Параметры проекта</button>
-      <button id="tab-catalog" role="tab" aria-controls="catalog" data-tab="catalog">Сборка из каталога</button>
-      <button id="tab-save" role="tab" aria-controls="save" data-tab="save">Параметры сохранения проекта</button>
+  <nav class="main-nav" aria-label="Этапы конструктора">
+    <div class="shell" role="tablist" aria-orientation="horizontal">
+      <button type="button" id="tab-home" role="tab" aria-controls="home" data-tab="home">Домашняя</button>
+      <button type="button" id="tab-project" role="tab" aria-controls="project" data-tab="project">Параметры проекта</button>
+      <button type="button" id="tab-catalog" role="tab" aria-controls="catalog" data-tab="catalog">Сборка из каталога</button>
+      <button type="button" id="tab-save" role="tab" aria-controls="save" data-tab="save">Сохранение</button>
     </div>
   </nav>
 
   <main class="workspace" id="workspace">
     <section class="shell" id="home" role="tabpanel" aria-labelledby="tab-home">
       <div class="hero">
-        <p>Подключите каталоги, выберите версии схемных листов и шаблон платы. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
-        <figure class="board-feature">
+        <p>Выберите версии схемных листов и шаблон платы из подключённых каталогов. Конструктор соберёт документы в один проект <code>.PrjPcb</code>.</p>
+        <figure class="panel board-feature">
           <img src="assets/default-pcb.png" alt="Предпросмотр стандартной двухслойной платы">
           <figcaption><span>Стандартная плата</span><code data-default-tag>0.0.1</code></figcaption>
         </figure>
@@ -61,26 +61,25 @@
     <section class="shell" id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
       <div class="catalog-layout">
         <div class="catalog-main">
-          <div class="panel source-panel">
-            <div class="source-heading">
-              <h2>Подключённые каталоги</h2>
-              <div class="source-actions">
-                <button type="button" class="text-button" id="standard-catalog" disabled>Репозиторий платы</button>
-                <button type="button" class="secondary" id="pick-catalog" disabled>Подключить JSON</button>
-              </div>
-            </div>
-            <div id="catalogs" class="catalogs"></div>
-          </div>
           <div class="module-toolbar">
-            <div class="module-tabs" role="tablist" aria-label="Тип модуля">
-              <button type="button" class="secondary" id="module-tab-pcb" role="tab" aria-controls="catalog-pcb" data-module-tab="pcb">
-                Платы <span id="count-pcb" class="module-count" hidden></span>
-              </button>
-              <button type="button" class="secondary" id="module-tab-schematic" role="tab" aria-controls="catalog-schematic" data-module-tab="schematic">
-                Схемные листы <span id="count-schematic" class="module-count" hidden></span>
-              </button>
-            </div>
+            <details id="catalog-filter" class="catalog-filter">
+              <summary class="secondary" id="catalog-filter-summary">
+                Каталоги <span id="catalog-count" class="module-count" hidden></span>
+              </summary>
+              <div id="catalogs" class="panel catalog-options"></div>
+            </details>
+            <button type="button" class="secondary" id="refresh-catalogs" title="Обновить теги в отмеченных каталогах" disabled>
+              Обновить
+            </button>
             <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
+          </div>
+          <div class="tabs module-tabs" role="tablist" aria-label="Тип модуля">
+            <button type="button" id="module-tab-pcb" role="tab" aria-controls="catalog-pcb" data-module-tab="pcb">
+              Платы <span id="count-pcb" class="module-count" hidden></span>
+            </button>
+            <button type="button" id="module-tab-schematic" role="tab" aria-controls="catalog-schematic" data-module-tab="schematic">
+              Схемные листы <span id="count-schematic" class="module-count" hidden></span>
+            </button>
           </div>
           <section id="catalog-pcb" role="tabpanel" aria-labelledby="module-tab-pcb">
             <div id="modules-pcb" class="module-grid"></div>

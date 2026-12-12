@@ -77,12 +77,6 @@ function setSettingsBusy(busy) {
   }
 }
 
-function setCatalogBusy(busy) {
-  catalogBusy = busy;
-  for (const id of ["open-settings", "pick-catalog", "standard-catalog"]) $(id).disabled = busy;
-  for (const control of $("catalogs").querySelectorAll("button")) control.disabled = busy;
-}
-
 function renderSettingsCatalogs() {
   const list = $("settings-catalog-list");
   list.replaceChildren();
@@ -90,22 +84,14 @@ function renderSettingsCatalogs() {
   for (const catalog of settingsCatalogs.values()) {
     const row = element("li", "settings-catalog");
     const info = element("div");
-    info.append(element("strong", "", catalog.name), element("code", "", catalog.path));
+    info.append(element("strong", "", catalog.name));
     if (catalog.error) info.append(element("p", "module-error", catalog.error));
-    const actions = element("div", "source-actions");
-    if (catalog.error) {
-      actions.append(button("Повторить", "text-button", () => changeCatalogs(true, async (sources) => {
-        sources.set(catalog.path, await invoke("read_catalog", { path: catalog.path }));
-        return [];
-      })));
-    }
-    const remove = button("Удалить", "text-button", () => changeCatalogs(true, (sources) => {
-      sources.delete(catalog.path);
-      return [];
-    }));
+    const remove = button("Удалить", "text-button", () => {
+      settingsCatalogs.delete(catalog.id);
+      renderSettingsCatalogs();
+    });
     remove.setAttribute("aria-label", `Удалить каталог «${catalog.name}»`);
-    actions.append(remove);
-    row.append(info, actions);
+    row.append(info, remove);
     list.append(row);
   }
 }
@@ -139,58 +125,28 @@ function renderDefaultFields() {
   }
 }
 
-function addSource(sources, catalog) {
-  if (!sources.has(catalog.path) || sources.get(catalog.path).error) {
-    sources.set(catalog.path, catalog);
-  }
-}
-
-async function pickCatalogSources(sources) {
-  const paths = await invoke("pick_catalogs");
-  const results = await Promise.allSettled(paths.map((path) => invoke("read_catalog", { path })));
-  const errors = [];
-  for (const result of results) {
-    if (result.status === "fulfilled") addSource(sources, result.value);
-    else errors.push(String(result.reason));
-  }
-  return errors;
-}
-
-async function addStandardSource(sources) {
-  addSource(sources, await invoke("standard_catalog"));
-  return [];
-}
-
-async function changeCatalogs(inDialog, change) {
-  if (inDialog ? settingsBusy : catalogBusy) return;
-  const setBusy = inDialog ? setSettingsBusy : setCatalogBusy;
-  const report = inDialog ? setSettingsStatus : (text, kind) => setStatus("catalog", text, kind);
-  const sources = inDialog ? new Map(settingsCatalogs) : new Map(catalogs);
-  setBusy(true);
+async function addSettingsCatalogs(load) {
+  if (settingsBusy) return;
+  setSettingsBusy(true);
   try {
-    const errors = await change(sources);
-    if (inDialog) {
-      settingsCatalogs = sources;
-      renderSettingsCatalogs();
-    } else if (sources.size !== catalogs.size
-      || [...sources].some(([path, catalog]) => catalogs.get(path) !== catalog)) {
-      await storeSettings({ ...userSettings, catalogs: [...sources.keys()] });
-      syncCatalogs(sources);
+    const results = await Promise.allSettled(await load());
+    const errors = [];
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        const catalog = result.value;
+        if (!settingsCatalogs.has(catalog.id) || settingsCatalogs.get(catalog.id).error) {
+          settingsCatalogs.set(catalog.id, catalog);
+        }
+      } else {
+        errors.push(String(result.reason));
+      }
     }
-    report(errors.join("\n"), errors.length ? "error" : "");
+    renderSettingsCatalogs();
+    setSettingsStatus(errors.join("\n"), errors.length ? "error" : "");
   } catch (error) {
-    report(String(error), "error");
+    setSettingsStatus(String(error), "error");
   } finally {
-    setBusy(false);
-  }
-}
-
-async function storeSettings(settings) {
-  await invoke("save_settings", { settings });
-  userSettings = settings;
-  if (settingsLoadError) {
-    settingsLoadError = "";
-    setStatus("home");
+    setSettingsBusy(false);
   }
 }
 
@@ -220,6 +176,7 @@ settingsDialog.addEventListener("cancel", (event) => {
   if (settingsBusy) event.preventDefault();
 });
 settingsDialog.addEventListener("close", () => {
+  settingsCatalogs.clear();
   setAppearance(userSettings.theme, userSettings.accent);
   $("open-settings").focus();
 });
@@ -247,8 +204,11 @@ $("pick-settings-destination").addEventListener("click", async () => {
     input.focus();
   }
 });
-$("settings-pick-catalog").addEventListener("click", () => changeCatalogs(true, pickCatalogSources));
-$("settings-standard-catalog").addEventListener("click", () => changeCatalogs(true, addStandardSource));
+$("settings-pick-catalog").addEventListener("click", () => addSettingsCatalogs(async () => {
+  const paths = await invoke("pick_catalogs");
+  return paths.map((path) => invoke("read_catalog", { path }));
+}));
+$("settings-standard-catalog").addEventListener("click", () => addSettingsCatalogs(() => [invoke("standard_catalog")]));
 $("clear-module-cache").addEventListener("click", async () => {
   setSettingsBusy(true);
   setSettingsStatus("Очистка кэша…");
@@ -287,10 +247,17 @@ $("settings-form").addEventListener("submit", async (event) => {
   setSettingsBusy(true);
   setSettingsStatus();
   try {
-    await storeSettings(settings);
+    const catalogImports = [...settingsCatalogs.values()]
+      .filter((catalog) => catalog.contents !== undefined).map((catalog) => catalog.contents);
+    await invoke("save_settings", { settings, catalogImports });
+    userSettings = settings;
+    if (settingsLoadError) {
+      settingsLoadError = "";
+      setStatus("home");
+    }
     if (!destinationEdited) destination = settings.projectDirectory ?? "";
     updateProjectDefaults();
-    syncCatalogs(settingsCatalogs);
+    syncCatalogs(new Map([...settingsCatalogs.values()].map(({ contents, ...catalog }) => [catalog.id, catalog])));
     setStatus("save");
     renderSummary();
     settingsDialog.close();
@@ -303,8 +270,10 @@ $("settings-form").addEventListener("submit", async (event) => {
 
 async function initializeSettings() {
   const [settings, fields] = await Promise.allSettled([invoke("load_settings"), invoke("project_fields")]);
+  let sources = [];
   if (settings.status === "fulfilled") {
-    userSettings = settings.value;
+    userSettings = settings.value.settings;
+    sources = settings.value.catalogs;
   } else {
     settingsLoadError = String(settings.reason);
     setStatus("home", settingsLoadError, "error");
@@ -318,15 +287,8 @@ async function initializeSettings() {
     setStatus("project", String(fields.reason), "error");
     renderSummary();
   }
-  const sources = await Promise.all(userSettings.catalogs.map(async (path) => {
-    try {
-      return await invoke("read_catalog", { path });
-    } catch (error) {
-      return { path, name: path.split(/[/\\]/).pop(), repositories: [], error: String(error) };
-    }
-  }));
-  syncCatalogs(new Map(sources.map((catalog) => [catalog.path, catalog])));
-  setCatalogBusy(false);
+  syncCatalogs(new Map(sources.map((catalog) => [catalog.id, catalog])));
+  $("open-settings").disabled = false;
 }
 
 if (window.__TAURI__) void initializeSettings();

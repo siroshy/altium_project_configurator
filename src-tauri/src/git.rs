@@ -17,27 +17,43 @@ pub struct Tag {
     pub object_id: String,
 }
 
-pub fn repository_address(value: &str, base: &Path) -> Result<String, String> {
+pub fn repository_address(value: &str) -> Result<&str, String> {
     let value = value.trim();
     if value.is_empty() || value.chars().any(char::is_control) || value.contains("::") {
         return Err("Некорректный адрес репозитория.".into());
     }
 
-    let path = Path::new(value);
-    if path.is_absolute() {
-        return Ok(value.into());
+    if Path::new(value).is_absolute() {
+        return Ok(value);
     }
-    let is_url = value.contains("://");
+    if let Some((scheme, address)) = value.split_once("://") {
+        let valid = match scheme {
+            "file" => address
+                .split_once('/')
+                .is_some_and(|(host, path)| !matches!(host, "." | "..") && !path.is_empty()),
+            "http" | "https" | "git" | "ssh" | "git+ssh" | "ssh+git" => {
+                !address.is_empty() && !address.starts_with('/')
+            }
+            _ => false,
+        };
+        if valid {
+            return Ok(value);
+        }
+        return Err("Некорректный адрес репозитория.".into());
+    }
     let is_scp = value.split_once(':').is_some_and(|(host, path)| {
-        !host.is_empty() && !host.contains(['/', '\\']) && !path.is_empty()
+        !matches!(host, "" | "file")
+            && !host.starts_with('.')
+            && !host.contains(['/', '\\'])
+            && !(host.len() == 1 && host.as_bytes()[0].is_ascii_alphabetic())
+            && !path.is_empty()
     });
-    if is_url || is_scp {
-        return Ok(value.into());
+    if is_scp {
+        return Ok(value);
     }
-    base.join(path)
-        .into_os_string()
-        .into_string()
-        .map_err(|_| "Путь к репозиторию должен быть представлен в Unicode.".into())
+    Err(format!(
+        "Укажите абсолютный путь или Git-адрес репозитория вместо «{value}»."
+    ))
 }
 
 pub fn tags(repository: &str) -> Result<Vec<Tag>, String> {

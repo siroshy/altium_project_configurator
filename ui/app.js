@@ -4,8 +4,9 @@ const $ = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-tab]")];
 const moduleTabs = [...document.querySelectorAll("[data-module-tab]")];
 const catalogs = new Map();
+const hiddenCatalogs = new Set();
 const repositories = new Map();
-const initialLoads = [];
+const tagLoads = [];
 const stageMessages = new Map();
 const nextLabels = {
   home: "К параметрам проекта →",
@@ -14,7 +15,9 @@ const nextLabels = {
 };
 let activeTab = "home";
 let loading = 0;
-let catalogBusy = true;
+let refreshing = false;
+let visibleCatalogCount = 0;
+let visibleRepositories = new Set();
 let destination = "";
 let destinationEdited = false;
 const editedProjectFields = new Set();
@@ -41,6 +44,7 @@ function button(text, className, action) {
 
 function showTab(id, focus = false) {
   if (activeTab !== id) $("workspace").scrollTop = 0;
+  if (id !== "catalog") $("catalog-filter").open = false;
   activeTab = id;
   activateTabs(tabs, $(`tab-${id}`), focus);
   $("step-back").hidden = id === "home";
@@ -116,13 +120,13 @@ function stageContext() {
       const selected = selectedModules();
       const board = selected.find((repo) => repo.preview.metadata.type === "pcb");
       const parts = [
-        `Каталогов: ${catalogs.size}`,
+        `Каталогов отображается: ${visibleCatalogCount} из ${catalogs.size}`,
         `Схемных листов выбрано: ${selected.length - Number(Boolean(board))}`,
         `Плата: ${board?.preview.metadata.name ?? "стандартная"}`,
       ];
-      const entries = [...repositories.values()];
-      const pending = entries.filter((repo) => repo.status === "loading").length;
-      const errors = entries.filter((repo) => repo.status === "error").length;
+      const entries = [...repositories.values()].filter((repo) => visibleRepositories.has(repo.address));
+      const pending = entries.filter((repo) => repo.status === "loading" || repo.refreshing).length;
+      const errors = entries.filter((repo) => repo.error).length;
       if (pending) parts.push(`Загружается: ${pending}`);
       if (errors) parts.push(`Ошибок загрузки: ${errors}`);
       return parts.join(" · ");
@@ -140,102 +144,140 @@ function renderCatalogs() {
   const list = $("catalogs");
   list.replaceChildren();
   if (!catalogs.size) {
-    list.append(element("p", "muted", "Подключите один или несколько файлов JSON."));
+    list.append(element("p", "muted", "Каталоги не подключены."));
   }
   for (const catalog of catalogs.values()) {
-    const row = element("div", "source");
+    const row = element("label", "catalog-option");
+    const checkbox = element("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = !catalog.error && !hiddenCatalogs.has(catalog.id);
+    checkbox.disabled = Boolean(catalog.error);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) hiddenCatalogs.delete(catalog.id);
+      else hiddenCatalogs.add(catalog.id);
+      updateCatalogVisibility();
+    });
     const name = element("span", catalog.error ? "module-error" : "", catalog.name);
-    name.title = catalog.error ?? catalog.path;
-    const remove = button("×", "icon-button", () => changeCatalogs(false, (sources) => {
-      sources.delete(catalog.path);
-      return [];
-    }));
-    remove.disabled = catalogBusy;
-    remove.setAttribute("aria-label", `Отключить каталог «${catalog.name}»`);
-    row.append(name, remove);
+    if (catalog.error) row.title = catalog.error;
+    row.append(checkbox, name);
     list.append(row);
   }
+}
+
+function updateCatalogVisibility() {
+  const visible = [...catalogs.values()].filter((catalog) => !catalog.error && !hiddenCatalogs.has(catalog.id));
+  visibleCatalogCount = visible.length;
+  visibleRepositories = new Set(visible.flatMap((catalog) => catalog.repositories));
+  const count = $("catalog-count");
+  count.hidden = !catalogs.size;
+  count.textContent = `${visibleCatalogCount}/${catalogs.size}`;
   filterModules();
+  if (activeTab === "catalog") renderStatus();
 }
 
-function addCatalog(catalog) {
-  if (catalogs.has(catalog.path)) return;
-  catalogs.set(catalog.path, catalog);
-  for (const address of catalog.repositories) {
-    if (repositories.has(address)) continue;
-    const repo = {
-      address, card: element("article", "panel module"), tags: [], status: "loading",
-      version: null, preview: null, kind: null, selected: false, revision: 0,
-    };
-    repositories.set(address, repo);
-    renderModule(repo);
-    initialLoads.push(repo);
+function syncCatalogs(sources) {
+  catalogs.clear();
+  for (const catalog of sources.values()) catalogs.set(catalog.id, catalog);
+  for (const id of hiddenCatalogs) {
+    if (!catalogs.has(id)) hiddenCatalogs.delete(id);
   }
-  renderCatalogs();
-  renderSummary();
-  pumpQueue();
-}
-
-function removeCatalog(path) {
-  catalogs.delete(path);
   const retained = new Set([...catalogs.values()].flatMap((catalog) => catalog.repositories));
   for (const [address, repo] of repositories) {
     if (retained.has(address)) continue;
     repositories.delete(address);
     repo.card.remove();
+    if (repo.selected) setStatus("save");
+  }
+  renderCatalogs();
+  updateCatalogVisibility();
+  for (const address of retained) {
+    if (repositories.has(address)) continue;
+    const repo = {
+      address, card: element("article", "panel module"), tags: [], status: "loading",
+      version: null, preview: null, kind: null, selected: false, revision: 0, refreshing: false,
+    };
+    repositories.set(address, repo);
+    renderModule(repo);
+    tagLoads.push({ repo });
   }
   setStatus("catalog");
-  setStatus("save");
-  renderCatalogs();
   renderSummary();
-}
-
-function syncCatalogs(sources) {
-  for (const [path, catalog] of catalogs) {
-    if (sources.get(path) !== catalog) removeCatalog(path);
-  }
-  for (const catalog of sources.values()) addCatalog(catalog);
+  pumpQueue();
 }
 
 function pumpQueue() {
-  while (initialLoads.length && loading < 4) {
-    const repo = initialLoads.shift();
-    if (repositories.get(repo.address) !== repo) continue;
+  while (tagLoads.length && loading < 4) {
+    const { repo, refresh, resolve } = tagLoads.shift();
+    if (repositories.get(repo.address) !== repo) {
+      resolve?.();
+      continue;
+    }
     loading += 1;
-    refreshTags(repo).finally(() => {
+    refreshTags(repo, refresh).finally(() => {
       loading -= 1;
+      resolve?.();
       pumpQueue();
     });
   }
 }
 
-async function refreshTags(repo, refresh = false) {
-  if (repo.selected) setStatus("save");
-  repo.status = "loading";
-  repo.error = "";
-  repo.tags = [];
-  repo.version = null;
-  repo.preview = null;
-  repo.selected = false;
-  renderModule(repo);
-  renderSummary();
+async function refreshCatalogs() {
+  const control = $("refresh-catalogs");
+  if (control.disabled) return;
+  const targets = [...repositories.values()].filter((repo) => visibleRepositories.has(repo.address));
+  refreshing = true;
+  control.disabled = true;
+  control.setAttribute("aria-busy", "true");
+  setStatus("catalog");
   try {
-    repo.tags = await invoke("list_tags", {
+    const updates = targets.map((repo) => new Promise((resolve) => {
+      tagLoads.push({ repo, refresh: true, resolve });
+    }));
+    pumpQueue();
+    await Promise.all(updates);
+  } finally {
+    refreshing = false;
+    control.removeAttribute("aria-busy");
+    filterModules();
+  }
+}
+
+async function refreshTags(repo, refresh = false) {
+  repo.refreshing = true;
+  if (refresh) {
+    repo.error = "";
+    renderModule(repo);
+  }
+  try {
+    const tags = await invoke("list_tags", {
       repository: repo.address, cacheModules: userSettings.cacheModules, refresh,
     });
     if (repositories.get(repo.address) !== repo) return;
-    if (!repo.tags.length) {
+    repo.tags = tags;
+    if (!tags.length) {
+      if (repo.selected) setStatus("save");
+      repo.selected = false;
+      repo.version = null;
+      repo.preview = null;
       repo.status = "error";
       repo.error = "В репозитории нет тегов.";
-      renderModule(repo);
+      renderSummary();
       return;
     }
-    await changeVersion(repo, repo.tags[0]);
+    const selectedTag = repo.selected && tags.find((item) => item.name === repo.version.name);
+    const tag = selectedTag || tags[0];
+    if (repo.preview && tag.name === repo.version.name && tag.objectId === repo.version.objectId) {
+      repo.error = "";
+      return;
+    }
+    await changeVersion(repo, tag);
   } catch (error) {
     if (repositories.get(repo.address) !== repo) return;
-    repo.status = "error";
+    if (!repo.preview) repo.status = "error";
     repo.error = String(error);
-    renderModule(repo);
+  } finally {
+    repo.refreshing = false;
+    if (repositories.get(repo.address) === repo) renderModule(repo);
   }
 }
 
@@ -305,6 +347,7 @@ function renderModule(repo) {
   if (repo.tags.length) {
     const select = element("select");
     select.dataset.control = "tag";
+    select.disabled = repo.refreshing;
     select.setAttribute("aria-label", `Тег модуля «${title.textContent}»`);
     for (const tag of repo.tags) {
       const option = element("option", "", tag.name);
@@ -324,15 +367,7 @@ function renderModule(repo) {
     const toggle = button(repo.selected ? "Убрать" : action, "secondary", () => toggleModule(repo));
     toggle.dataset.control = "select";
     toggle.setAttribute("aria-pressed", String(repo.selected));
-    const refresh = button("↻", "icon-button", () => void refreshTags(repo, true));
-    refresh.dataset.control = "refresh";
-    refresh.title = "Обновить список тегов";
-    refresh.setAttribute("aria-label", refresh.title);
-    actions.append(toggle, refresh);
-  } else if (repo.status === "error") {
-    const refresh = button("Обновить", "text-button", () => void refreshTags(repo, true));
-    refresh.dataset.control = "refresh";
-    actions.append(refresh);
+    actions.append(toggle);
   }
   body.append(actions);
   card.append(image, body);
@@ -363,7 +398,13 @@ function filterModules() {
   const counts = { pcb: 0, schematic: 0 };
   const visible = { pcb: 0, schematic: 0, unclassified: 0 };
   let loadingUnclassified = false;
+  let loadingVisible = false;
   for (const repo of repositories.values()) {
+    if (!visibleRepositories.has(repo.address)) {
+      repo.card.hidden = true;
+      continue;
+    }
+    loadingVisible ||= repo.status === "loading" || repo.refreshing;
     const metadata = repo.preview?.metadata;
     const kind = repo.kind ?? "unclassified";
     const haystack = [
@@ -374,16 +415,19 @@ function filterModules() {
     else if (repo.status === "loading") loadingUnclassified = true;
     if (!repo.card.hidden) visible[kind] += 1;
   }
-  $("module-search").disabled = !repositories.size;
+  $("module-search").disabled = !visibleRepositories.size;
+  $("refresh-catalogs").disabled = refreshing || !visibleRepositories.size || loadingVisible;
   $("catalog-unclassified").hidden = !visible.unclassified;
   for (const kind of Object.keys(counts)) {
     const count = $(`count-${kind}`);
     const empty = $(`empty-${kind}`);
     count.textContent = counts[kind];
     count.hidden = !counts[kind];
-    empty.hidden = Boolean(visible[kind] || loadingUnclassified || !catalogs.size);
-    empty.textContent = query ? "По этому запросу ничего не найдено."
-      : kind === "pcb" ? "В подключённых каталогах нет плат." : "В подключённых каталогах нет схемных листов.";
+    empty.hidden = Boolean(visible[kind] || loadingUnclassified);
+    if (!catalogs.size) empty.textContent = "Подключите каталоги в настройках.";
+    else if (!visibleCatalogCount) empty.textContent = "Выберите каталоги для отображения.";
+    else if (query) empty.textContent = "По этому запросу ничего не найдено.";
+    else empty.textContent = kind === "pcb" ? "В выбранных каталогах нет плат." : "В выбранных каталогах нет схемных листов.";
   }
 }
 
@@ -483,11 +527,19 @@ function addLine(target, name, detail, remove) {
   target.append(line);
 }
 
-$("pick-catalog").addEventListener("click", () => changeCatalogs(false, pickCatalogSources));
-
-$("standard-catalog").addEventListener("click", () => {
-  activateTabs(moduleTabs, $("module-tab-pcb"), false);
-  void changeCatalogs(false, addStandardSource);
+const catalogFilter = $("catalog-filter");
+$("refresh-catalogs").addEventListener("click", refreshCatalogs);
+document.addEventListener("pointerdown", (event) => {
+  if (!catalogFilter.contains(event.target)) catalogFilter.open = false;
+});
+catalogFilter.addEventListener("focusout", (event) => {
+  if (!catalogFilter.contains(event.relatedTarget)) catalogFilter.open = false;
+});
+catalogFilter.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !catalogFilter.open) return;
+  event.preventDefault();
+  catalogFilter.open = false;
+  $("catalog-filter-summary").focus();
 });
 
 $("pick-destination").addEventListener("click", async () => {
@@ -551,6 +603,7 @@ $("module-search").addEventListener("input", filterModules);
 showTab("home");
 activateTabs(moduleTabs, $("module-tab-pcb"), false);
 renderCatalogs();
+filterModules();
 renderSummary();
 if (window.__TAURI__) {
   invoke("default_board_tag").then((tag) => {

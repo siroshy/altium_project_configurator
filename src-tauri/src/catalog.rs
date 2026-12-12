@@ -1,4 +1,7 @@
-use crate::git::{self, Snapshot, Tag};
+use crate::{
+    git::{self, Snapshot, Tag},
+    storage::sha256_hex,
+};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
@@ -11,7 +14,7 @@ pub const DEFAULT_REPOSITORY: &str =
     "https://git.nau-ra.local/oreu/projectbase-electronics/altium-modules/pcb-modules/default-pcb.git";
 pub const DEFAULT_TAG: &str = "0.0.1";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CatalogFile {
     schema_version: u32,
@@ -19,51 +22,82 @@ struct CatalogFile {
     repositories: Vec<Repository>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct Repository {
     url: String,
 }
 
 #[derive(Serialize)]
 pub struct Catalog {
-    path: String,
+    pub id: String,
     name: String,
     repositories: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
 }
 
-impl Catalog {
+#[derive(Serialize)]
+pub struct CatalogImport {
+    #[serde(flatten)]
+    pub catalog: Catalog,
+    pub contents: String,
+}
+
+impl CatalogImport {
     pub fn from_file(path: &Path) -> Result<Self, String> {
-        let contents = fs::read_to_string(path).map_err(|error| {
-            format!("Не удалось прочитать каталог «{}». {error}", path.display())
-        })?;
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let contents = fs::read_to_string(path)
+            .map_err(|error| format!("Не удалось прочитать каталог «{name}». {error}"))?;
+        Self::from_contents(contents).map_err(|error| format!("Каталог «{name}». {error}"))
+    }
+
+    pub fn from_contents(contents: String) -> Result<Self, String> {
         let catalog: CatalogFile = serde_json::from_str(contents.trim_start_matches('\u{feff}'))
-            .map_err(|error| format!("Проверьте JSON каталога «{}». {error}", path.display()))?;
+            .map_err(|error| format!("Проверьте JSON. {error}"))?;
         if catalog.schema_version != 1 {
             return Err(format!(
                 "Версия каталога {} не поддерживается.",
                 catalog.schema_version
             ));
         }
-        let base = path
-            .parent()
-            .ok_or("Не удалось определить папку каталога.")?;
         let repositories = catalog
             .repositories
-            .iter()
-            .map(|repository| git::repository_address(&repository.url, base))
+            .into_iter()
+            .map(|repository| git::repository_address(&repository.url).map(str::to_owned))
             .collect::<Result<Vec<_>, _>>()?;
+        let id = sha256_hex(contents.as_bytes());
         Ok(Self {
-            path: path.to_string_lossy().into(),
-            name: catalog.name,
-            repositories,
+            catalog: Catalog {
+                id,
+                name: catalog.name,
+                repositories,
+                error: None,
+            },
+            contents,
         })
     }
 
     pub fn standard_board() -> Self {
-        Self {
-            path: DEFAULT_REPOSITORY.into(),
+        let file = CatalogFile {
+            schema_version: 1,
             name: "Стандартная плата".into(),
-            repositories: vec![DEFAULT_REPOSITORY.into()],
+            repositories: vec![Repository {
+                url: DEFAULT_REPOSITORY.into(),
+            }],
+        };
+        let contents =
+            serde_json::to_string_pretty(&file).expect("standard catalog consists of strings");
+        Self::from_contents(contents).expect("standard catalog must be valid")
+    }
+}
+
+impl Catalog {
+    pub fn unavailable(id: &str, name: String, error: String) -> Self {
+        Self {
+            id: id.into(),
+            name,
+            repositories: Vec::new(),
+            error: Some(error),
         }
     }
 }

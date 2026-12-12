@@ -5,21 +5,27 @@ mod git;
 mod module_cache;
 mod project;
 mod settings;
+mod storage;
 #[cfg(test)]
 mod tests;
+mod workspace;
 
-use catalog::{Catalog, ModulePreview, ModuleVersion};
+use catalog::{CatalogImport, ModulePreview, ModuleVersion};
 use project::{BuildRequest, BuildResult};
 use settings::UserSettings;
 use std::{
     path::{Path, PathBuf},
-    sync::RwLock,
+    sync::{Mutex, RwLock},
 };
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
+use workspace::WorkspaceSettings;
 
 #[derive(Default)]
 struct CacheAccess(RwLock<()>);
+
+#[derive(Default)]
+struct SettingsAccess(Mutex<()>);
 
 #[tauri::command]
 async fn pick_catalogs(app: AppHandle) -> Result<Vec<PathBuf>, String> {
@@ -49,19 +55,13 @@ async fn pick_destination(
 }
 
 #[tauri::command]
-async fn read_catalog(path: String) -> Result<Catalog, String> {
-    background(move || {
-        if path == catalog::DEFAULT_REPOSITORY {
-            return Ok(Catalog::standard_board());
-        }
-        Catalog::from_file(Path::new(&path))
-    })
-    .await
+async fn read_catalog(path: PathBuf) -> Result<CatalogImport, String> {
+    background(move || CatalogImport::from_file(&path)).await
 }
 
 #[tauri::command]
-fn standard_catalog() -> Catalog {
-    Catalog::standard_board()
+fn standard_catalog() -> CatalogImport {
+    CatalogImport::standard_board()
 }
 
 #[tauri::command]
@@ -75,15 +75,29 @@ fn project_fields() -> Vec<project::ProjectFieldGroup> {
 }
 
 #[tauri::command]
-async fn load_settings(app: AppHandle) -> Result<UserSettings, String> {
+async fn load_settings(app: AppHandle) -> Result<WorkspaceSettings, String> {
     let directory = user_directory(&app)?;
-    background(move || UserSettings::load(&directory)).await
+    background(move || {
+        let access = app.state::<SettingsAccess>();
+        let _guard = access.0.lock().map_err(|error| error.to_string())?;
+        WorkspaceSettings::load(&directory)
+    })
+    .await
 }
 
 #[tauri::command]
-async fn save_settings(app: AppHandle, settings: UserSettings) -> Result<(), String> {
+async fn save_settings(
+    app: AppHandle,
+    settings: UserSettings,
+    catalog_imports: Vec<String>,
+) -> Result<(), String> {
     let directory = user_directory(&app)?;
-    background(move || settings.save(&directory)).await
+    background(move || {
+        let access = app.state::<SettingsAccess>();
+        let _guard = access.0.lock().map_err(|error| error.to_string())?;
+        WorkspaceSettings::save(&directory, &settings, catalog_imports)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -173,6 +187,7 @@ async fn background<T: Send + 'static>(
 fn main() {
     tauri::Builder::default()
         .manage(CacheAccess::default())
+        .manage(SettingsAccess::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             pick_catalogs,
