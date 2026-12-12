@@ -236,20 +236,18 @@
           </div>
         </section>
         <section id="settings-catalogs" role="tabpanel" aria-labelledby="settings-tab-catalogs" hidden>
-          <div class="source-heading">
-            <h3>Подключённые каталоги</h3>
-            <div class="source-actions">
-              <button type="button" class="secondary" id="settings-pick-catalog">Подключить JSON</button>
+          <div class="settings-catalog-toolbar">
+            <button type="button" class="secondary" id="settings-pick-catalog">Подключить JSON</button>
+            <div class="settings-cache">
+              <div>
+                <label><input type="checkbox" id="settings-cache" aria-describedby="settings-cache-hint"> Кэшировать модули</label>
+                <p class="hint" id="settings-cache-hint">Доступ к загруженным модулям офлайн.</p>
+              </div>
+              <button type="button" class="text-button" id="clear-module-cache">Очистить кэш</button>
             </div>
           </div>
-          <ul id="settings-catalog-list" class="settings-catalog-list"></ul>
-          <div class="settings-cache">
-            <div>
-              <label><input type="checkbox" id="settings-cache"> Кэшировать модули</label>
-              <p class="hint">Сохраняет загруженные версии для повторного использования без доступа к репозиторию.</p>
-            </div>
-            <button type="button" class="secondary" id="clear-module-cache">Очистить кэш</button>
-          </div>
+          <h3 id="settings-catalog-list-title">Подключённые каталоги</h3>
+          <ul id="settings-catalog-list" class="settings-catalog-list" tabindex="0" aria-labelledby="settings-catalog-list-title"></ul>
         </section>
         <section id="settings-project" role="tabpanel" aria-labelledby="settings-tab-project" hidden>
           <div class="source-heading">

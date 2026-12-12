@@ -163,10 +163,14 @@ async function addSettingsCatalogs(load) {
   }
 }
 
-bindTabs(settingsTabs, (tab, focus) => {
+function showSettingsTab(tab, focus) {
   activateTabs(settingsTabs, tab, focus);
   $("settings-content").scrollTop = 0;
-});
+  // Список каталогов прокручивается внутри вкладки и имеет отдельную позицию.
+  if (tab.id === "settings-tab-catalogs") $("settings-catalog-list").scrollTop = 0;
+}
+
+bindTabs(settingsTabs, showSettingsTab);
 $("open-settings").addEventListener("click", () => {
   settingsCatalogs = new Map(catalogs);
   // В настройки записываются только подключённые пользователем JSON-каталоги.
@@ -174,8 +178,7 @@ $("open-settings").addEventListener("click", () => {
   openAppearanceEditor(userSettings);
   $("settings-destination").value = userSettings.projectDirectory ?? "";
   $("settings-cache").checked = userSettings.cacheModules;
-  activateTabs(settingsTabs, $("settings-tab-interface"), false);
-  $("settings-content").scrollTop = 0;
+  showSettingsTab($("settings-tab-interface"), false);
   renderSettingsCatalogs();
   renderDefaultFields();
   renderGitSettings();
