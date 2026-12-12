@@ -6,6 +6,7 @@ mod existing_project;
 mod git;
 mod module_cache;
 mod project;
+mod project_repository;
 mod settings;
 mod standard_catalog;
 mod storage;
@@ -146,6 +147,11 @@ async fn load_module(
 }
 
 #[tauri::command]
+async fn verify_project_origin(origin: String) -> Result<(), String> {
+    background(move || project_repository::verify_empty_origin(&origin)).await
+}
+
+#[tauri::command]
 async fn build_project(
     app: AppHandle,
     request: BuildRequest,
@@ -221,6 +227,7 @@ fn main() {
             clear_module_cache,
             list_tags,
             load_module,
+            verify_project_origin,
             build_project,
         ])
         .run(tauri::generate_context!())

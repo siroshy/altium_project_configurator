@@ -1,4 +1,7 @@
-use crate::catalog::{ModuleType, ModuleVersion};
+use crate::{
+    catalog::{ModuleType, ModuleVersion},
+    project_repository::RepositoryInit,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
@@ -73,6 +76,7 @@ pub struct BuildRequest {
     modules: Vec<ModuleVersion>,
     #[serde(default)]
     parameters: HashMap<String, String>,
+    repository: Option<RepositoryInit>,
 }
 
 #[derive(Serialize)]
@@ -150,8 +154,15 @@ pub fn build(request: BuildRequest, cache: Option<&Path>) -> Result<BuildResult,
     }
     let content = project_contents(&document_names, &parameters);
     write(stage.path(), &project_name, content.as_bytes())?;
-    document_names.push(project_name.clone());
-    publish(stage.path(), &target, &document_names)?;
+    let mut project_entries = document_names;
+    project_entries.push(project_name.clone());
+    // Подготавливаем репозиторий до публикации. При ошибке Git временная папка
+    // удалится, а пользователь сможет исправить настройки и повторить сборку.
+    if let Some(repository) = request.repository {
+        let entries = repository.initialize(stage.path(), name)?;
+        project_entries.extend(entries.into_iter().map(str::to_owned));
+    }
+    publish(stage.path(), &target, &project_entries)?;
     Ok(BuildResult {
         project_file: target.join(project_name),
     })
@@ -223,25 +234,60 @@ fn publish(stage: &Path, target: &Path, filenames: &[String]) -> Result<(), Stri
     })?;
     let mut created = Vec::new();
     for name in filenames {
-        let path = target.join(name);
-        let copy = (|| {
-            let mut source = File::open(stage.join(name))?;
-            let mut destination = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)?;
-            created.push(path);
-            io::copy(&mut source, &mut destination)
-        })();
-        if let Err(error) = copy {
-            for path in created {
-                let _ = fs::remove_file(path);
+        if let Err(error) = publish_entry(&stage.join(name), &target.join(name), &mut created) {
+            // Удаляем только то, что создала эта сборка, начиная с вложенных файлов.
+            for entry in created.into_iter().rev() {
+                match entry {
+                    PublishedEntry::File(path) => {
+                        let _ = fs::remove_file(path);
+                    }
+                    PublishedEntry::Directory(path) => {
+                        let _ = fs::remove_dir(path);
+                    }
+                }
             }
             let _ = fs::remove_dir(target);
             return Err(format!(
                 "Не удалось сохранить «{name}» в папке проекта. {error}"
             ));
         }
+    }
+    Ok(())
+}
+
+enum PublishedEntry {
+    File(PathBuf),
+    Directory(PathBuf),
+}
+
+fn publish_entry(
+    source: &Path,
+    target: &Path,
+    created: &mut Vec<PublishedEntry>,
+) -> io::Result<()> {
+    let kind = source.symlink_metadata()?.file_type();
+    if kind.is_dir() {
+        // .git содержит вложенные каталоги. Создаём каждый эксклюзивно,
+        // как и обычные файлы проекта, чтобы не перезаписывать чужие данные.
+        fs::create_dir(target)?;
+        created.push(PublishedEntry::Directory(target.to_owned()));
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            publish_entry(&entry.path(), &target.join(entry.file_name()), created)?;
+        }
+    } else if kind.is_file() {
+        let mut input = File::open(source)?;
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(target)?;
+        created.push(PublishedEntry::File(target.to_owned()));
+        io::copy(&mut input, &mut output)?;
+    } else {
+        return Err(io::Error::new(
+            ErrorKind::InvalidData,
+            "Ожидался файл или каталог.",
+        ));
     }
     Ok(())
 }

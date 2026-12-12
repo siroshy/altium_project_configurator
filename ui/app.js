@@ -544,17 +544,20 @@ $("build-project").addEventListener("click", async (event) => {
   const formValues = new FormData($("project-form"));
   formValues.delete("p_Name");
   const parameters = Object.fromEntries(formValues);
+  const repository = projectRepositoryRequest();
   const buildButton = event.currentTarget;
+  setProjectRepositoryBusy(true);
   buildButton.disabled = true;
-  setStatus("save", "Сборка проекта…");
+  setStatus("save", "Сборка проекта и инициализация Git…");
   try {
     const result = await invoke("build_project", {
-      request: { name, destination, modules, parameters }, cacheModules: userSettings.cacheModules,
+      request: { name, destination, modules, parameters, repository }, cacheModules: userSettings.cacheModules,
     });
     setStatus("save", `Проект собран: ${result.projectFile}`, "success");
   } catch (error) {
     setStatus("save", String(error), "error");
   } finally {
+    setProjectRepositoryBusy(false);
     buildButton.disabled = false;
   }
 });

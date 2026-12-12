@@ -247,6 +247,20 @@ label { font-weight: 500; }
 .input-with-button { display: flex; align-items: center; gap: 8px; }
 .input-with-button input { flex: 1; }
 .input-with-button button { flex: none; white-space: nowrap; }
+.project-repository {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.project-repository legend { padding-inline: 5px; color: var(--heading); font-weight: 600; }
+.project-repository :is(.repository-action, .repository-commit) { margin-top: 12px; }
+.project-repository select, .project-repository label input { display: block; width: 100%; margin-top: 6px; }
+.repository-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.repository-branches label { margin-bottom: 0; }
+#project-origin-status[data-kind="error"] { color: var(--error); white-space: pre-line; }
+#project-origin-status[data-kind="success"] { color: var(--accent); }
 
 .module-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #module-search { flex: 1 1 135px; border-radius: 999px; padding-inline: .9rem; }

@@ -247,6 +247,8 @@ fn command(directory: &Path, args: &[&str]) -> Command {
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_COMMON_DIR")
         .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_OBJECT_DIRECTORY")
+        .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_ALLOW_PROTOCOL", "file:git:http:https:ssh")
         .args(args);
@@ -258,7 +260,7 @@ fn command(directory: &Path, args: &[&str]) -> Command {
     command
 }
 
-fn git(directory: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+pub(crate) fn git(directory: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     git_output(&mut command(directory, args))
 }
 

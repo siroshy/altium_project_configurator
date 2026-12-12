@@ -10,6 +10,7 @@
   <script defer src="window-input.js"></script>
   <script defer src="app.js"></script>
   <script defer src="project-parameters.js"></script>
+  <script defer src="project-repository.js"></script>
   <script defer src="theme-palettes.js"></script>
   <script defer src="appearance.js"></script>
   <script defer src="settings.js"></script>
@@ -135,6 +136,35 @@
             <button type="button" class="secondary" id="pick-destination">Выбрать</button>
           </div>
           <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
+          <fieldset id="project-repository" class="project-repository">
+            <legend>Инициализация репозитория Git</legend>
+            <label for="project-origin">Адрес origin</label>
+            <div class="input-with-button">
+              <input type="text" id="project-origin" placeholder="https://git.example.com/team/project.git" spellcheck="false" autocomplete="off" aria-describedby="project-origin-hint">
+              <button type="button" class="secondary" id="verify-project-origin" disabled>Проверить</button>
+            </div>
+            <p class="hint" id="project-origin-hint">Укажите пустой репозиторий или оставьте поле пустым для работы локально.</p>
+            <p class="hint" id="project-origin-status" role="status" hidden></p>
+            <label class="repository-action" for="project-git-action">Действие после инициализации
+              <select id="project-git-action" aria-describedby="project-git-action-hint">
+                <option value="empty">Ничего не делать</option>
+                <option value="readme">Создать README.md и коммит Init</option>
+                <option value="development">Создать README.md и рабочую ветку</option>
+              </select>
+            </label>
+            <p class="hint" id="project-git-action-hint">Создаётся репозиторий без коммитов.</p>
+            <div class="repository-branches">
+              <label for="project-main-branch">Основная ветка
+                <input type="text" id="project-main-branch" spellcheck="false" autocomplete="off">
+              </label>
+              <label for="project-development-branch">Рабочая ветка
+                <input type="text" id="project-development-branch" spellcheck="false" autocomplete="off" disabled>
+              </label>
+            </div>
+            <label class="repository-commit" for="project-template-commit-message">Сообщение второго коммита
+              <input type="text" id="project-template-commit-message" autocomplete="off" disabled>
+            </label>
+          </fieldset>
         </div>
         <aside class="selection">
           <h2>Файлы проекта</h2>

@@ -1,6 +1,6 @@
 use crate::{
     catalog::{CatalogImport, ModulePreview, ModuleVersion},
-    git, module_cache, project,
+    git, module_cache, project, project_repository,
     settings::UserSettings,
     standard_catalog,
     workspace::WorkspaceSettings,
@@ -9,7 +9,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::json;
 use std::{fs, path::Path, process::Command};
 
-fn git_fixture(repository: &Path, args: &[&str]) {
+fn git_fixture(repository: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(repository)
         .args([
@@ -30,6 +30,9 @@ fn git_fixture(repository: &Path, args: &[&str]) {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    String::from_utf8_lossy(&output.stdout)
+        .trim_end()
+        .to_owned()
 }
 
 fn module(path: &Path, filename: &str, kind: &str) {
@@ -98,6 +101,185 @@ fn assemble(
     }))
     .unwrap();
     project::build(request, None)
+}
+
+#[test]
+fn initializes_project_repositories_with_the_selected_commit_history() {
+    const ISOLATED_GIT_CONFIG: &str = "ALTIUM_TEST_PROJECT_REPOSITORY";
+    if std::env::var_os(ISOLATED_GIT_CONFIG).is_none() {
+        let workspace = tempfile::tempdir().unwrap();
+        let config = workspace.path().join("gitconfig");
+        fs::write(&config, "[user]\nname = Test\nemail = test@example.com\n").unwrap();
+        // Запускаем этот тест с отдельной конфигурацией Git: настройки автора
+        // не должны зависеть от окружения разработчика или меняться для других тестов.
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tests::initializes_project_repositories_with_the_selected_commit_history",
+                "--nocapture",
+            ])
+            .env(ISOLATED_GIT_CONFIG, "1")
+            .env("GIT_CONFIG_GLOBAL", config)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let board = root.join("board");
+    module(&board, "Board.PcbDoc", "pcb");
+    let board = selected(board.to_str().unwrap(), "v2.0.0");
+    let origin = root.join("пустой origin.git");
+    fs::create_dir(&origin).unwrap();
+    git_fixture(&origin, &["init", "--bare", "--template=", "-q"]);
+
+    let build = |name, repository| {
+        let request = serde_json::from_value(json!({
+            "destination": root,
+            "name": name,
+            "modules": [&board],
+            "repository": repository
+        }))
+        .unwrap();
+        project::build(request, None).unwrap();
+        root.join(name)
+    };
+
+    let empty = build("Empty", json!({"action": "empty", "mainBranch": "main"}));
+    assert!(!empty.join("README.md").exists());
+    assert_eq!(
+        git_fixture(&empty, &["symbolic-ref", "--short", "HEAD"]),
+        "main"
+    );
+    assert_eq!(
+        git_fixture(&empty, &["for-each-ref", "--format=%(refname)"]),
+        ""
+    );
+    assert_eq!(git_fixture(&empty, &["remote"]), "");
+
+    let readme = build(
+        "Readme",
+        json!({"action": "readme", "mainBranch": "trunk", "origin": &origin}),
+    );
+    assert_eq!(
+        git_fixture(&readme, &["symbolic-ref", "--short", "HEAD"]),
+        "trunk"
+    );
+    assert_eq!(git_fixture(&readme, &["log", "--format=%s"]), "Init");
+    assert_eq!(
+        git_fixture(&readme, &["ls-tree", "--name-only", "HEAD"]),
+        "README.md"
+    );
+    assert_eq!(
+        git_fixture(&readme, &["remote", "get-url", "origin"]),
+        origin.to_str().unwrap()
+    );
+    assert!(readme.join("Readme.PrjPcb").exists());
+
+    let development = build(
+        "Development",
+        json!({
+            "action": "development",
+            "mainBranch": "release",
+            "developmentBranch": "feature/template",
+            "templateCommitMessage": "Добавить плату и проект",
+            "origin": &origin
+        }),
+    );
+    assert_eq!(
+        git_fixture(&development, &["symbolic-ref", "--short", "HEAD"]),
+        "feature/template"
+    );
+    assert_eq!(
+        git_fixture(&development, &["log", "--format=%s"]),
+        "Добавить плату и проект\nInit"
+    );
+    assert_eq!(
+        git_fixture(&development, &["ls-tree", "--name-only", "release"]),
+        "README.md"
+    );
+    assert_eq!(
+        git_fixture(
+            &development,
+            &["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]
+        ),
+        "Board.PcbDoc\nDevelopment.PrjPcb"
+    );
+    assert_eq!(
+        fs::read_to_string(development.join("README.md")).unwrap(),
+        "# Development\n"
+    );
+    assert_eq!(git_fixture(&development, &["status", "--porcelain"]), "");
+    assert!(project_repository::verify_empty_origin(origin.to_str().unwrap()).is_ok());
+}
+
+#[test]
+fn rejects_nonempty_origin_and_invalid_git_options_before_publishing_project() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let board = root.join("board");
+    module(&board, "Board.PcbDoc", "pcb");
+    let tag_only_origin = root.join("tags.git");
+    fs::create_dir(&tag_only_origin).unwrap();
+    git_fixture(&tag_only_origin, &["init", "--bare", "--template=", "-q"]);
+    git_fixture(
+        &board,
+        &[
+            "push",
+            "--quiet",
+            tag_only_origin.to_str().unwrap(),
+            "refs/tags/v2.0.0",
+        ],
+    );
+    assert!(
+        project_repository::verify_empty_origin(tag_only_origin.to_str().unwrap())
+            .unwrap_err()
+            .contains("ветки или теги")
+    );
+    let missing = root.join("missing.git");
+    assert!(
+        project_repository::verify_empty_origin(missing.to_str().unwrap())
+            .unwrap_err()
+            .contains("Не удалось проверить origin")
+    );
+
+    let board = selected(board.to_str().unwrap(), "v2.0.0");
+    for (repository, error) in [
+        (
+            json!({"action": "empty", "mainBranch": "main", "origin": &tag_only_origin}),
+            "ветки или теги",
+        ),
+        (
+            json!({"action": "empty", "mainBranch": "bad branch"}),
+            "имя основной ветки",
+        ),
+        (
+            json!({"action": "development", "mainBranch": "main", "developmentBranch": "main", "templateCommitMessage": "Шаблон"}),
+            "разные имена",
+        ),
+        (
+            json!({"action": "development", "mainBranch": "main", "developmentBranch": "dev", "templateCommitMessage": "  "}),
+            "сообщение второго коммита",
+        ),
+    ] {
+        let request = serde_json::from_value(json!({
+            "destination": root,
+            "name": "Rejected",
+            "modules": [&board],
+            "repository": repository
+        }))
+        .unwrap();
+        assert!(project::build(request, None).err().unwrap().contains(error));
+        assert!(!root.join("Rejected").exists());
+    }
 }
 
 #[test]
