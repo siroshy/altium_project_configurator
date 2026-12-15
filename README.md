@@ -26,7 +26,7 @@ cargo run --locked --manifest-path src-tauri/Cargo.toml
 
 Обе версии собираются в профиле `dev` с зависимостями из `src-tauri/Cargo.lock`. Интерфейс встроен в исполняемые файлы. Символы Windows (`.pdb`) находятся рядом с исходным `.exe` в `src-tauri/target/x86_64-pc-windows-msvc/debug/` при сборке на Linux и в `src-tauri/target/windows-native/x86_64-pc-windows-msvc/debug/` при сборке на Windows.
 
-На Linux установите Rust и [системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/), а для сборки `.exe` дополнительно установите Clang, LLD и LLVM (`clang lld llvm` в Debian/Ubuntu). Затем выполните команды ниже. При первом запуске `cargo-xwin` загрузит Windows SDK. [Кросс-компиляция в Tauri](https://tauri.app/distribute/windows-installer/#cross-compiling-windows-applications)
+На Linux установите Rust и [системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/), а для сборки `.exe` дополнительно установите Clang, LLD и LLVM (`clang lld llvm` в Debian/Ubuntu). Затем выполните команды ниже. При первом запуске `cargo-xwin` загрузит Windows SDK. [Кросс-компиляция в Tauri](https://tauri.app/distribute/windows-installer/#build-windows-apps-on-linux-and-macos)
 
 ```sh
 rustup target add x86_64-pc-windows-msvc

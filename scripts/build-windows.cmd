@@ -7,8 +7,8 @@ where.exe cargo.exe >nul 2>&1 || (
     >&2 echo Cargo was not found. Install Rust for Windows with rustup.
     goto :failed
 )
-wsl.exe --exec true >nul 2>&1 || (
-    >&2 echo WSL is unavailable. Install an x86-64 Linux distribution with wsl --install.
+wsl.exe --cd "%CD%" --exec test -r ./scripts/build-linux.sh >nul 2>&1 || (
+    >&2 echo WSL could not access the repository. Check the default distro and drive mounts.
     goto :failed
 )
 
@@ -22,8 +22,8 @@ cargo.exe build --manifest-path src-tauri/Cargo.toml --target-dir "%windows_targ
     --locked --profile dev --bin "%app_name%" --features custom-protocol --target "%windows_target%"
 if errorlevel 1 goto :failed
 
-rem WSL inherits the repository working directory. The Linux script publishes both executables together.
-wsl.exe --exec bash ./scripts/build-linux.sh --windows-exe "%windows_target_dir%/%windows_target%/debug/%app_name%.exe"
+rem Use the same checkout in WSL so the Linux script can publish both executables together.
+wsl.exe --cd "%CD%" --exec bash ./scripts/build-linux.sh --windows-exe "%windows_target_dir%/%windows_target%/debug/%app_name%.exe"
 if errorlevel 1 goto :failed
 
 popd
