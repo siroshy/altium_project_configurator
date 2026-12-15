@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Altium Project Configurator</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="project-modes.css">
+  <link rel="stylesheet" href="existing-project.css">
+  <script defer src="window-input.js"></script>
+  <script defer src="project-output-files.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="project-parameters.js"></script>
+  <script defer src="project-repository.js"></script>
+  <script defer src="theme-palettes.js"></script>
+  <script defer src="appearance.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="existing-project.js"></script>
+  <script defer src="project-updates.js"></script>
+  <script defer src="project-modes.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <img class="brand-mark" src="assets/chip.png" alt="">
+      <div class="brand">Altium<span> Project Configurator</span></div>
+      <button type="button" class="settings-trigger" id="open-settings" title="Настройки" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settings-dialog" disabled></button>
+    </div>
+  </header>
+
+  <nav class="main-nav" id="project-navigation" aria-label="Навигация по проекту" hidden>
+    <div class="shell project-navigation-inner">
+      <button type="button" class="project-home-button" id="show-home"><span aria-hidden="true">←</span> Главная</button>
+      <div id="creation-tabs" role="tablist" aria-label="Создание проекта" hidden>
+        <button type="button" id="tab-project" role="tab" aria-controls="project" data-tab="project">Параметры проекта</button>
+        <button type="button" id="tab-catalog" role="tab" aria-controls="catalog" data-tab="catalog">Сборка из каталога</button>
+        <button type="button" id="tab-save" role="tab" aria-controls="save" data-tab="save">Сохранение</button>
+      </div>
+      <div id="existing-project-tabs" role="tablist" aria-label="Открытый проект" hidden>
+        <button type="button" id="tab-overview" role="tab" aria-controls="project-overview">О проекте</button>
+        <button type="button" id="tab-updates" role="tab" aria-controls="project-updates">Обновление модулей</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="workspace" id="workspace">
+    <section class="shell project-launch" id="home" aria-labelledby="home-title">
+      <div class="project-launch-content">
+        <h1 id="home-title">Проекты Altium</h1>
+        <div class="project-launch-actions">
+          <button type="button" class="project-launch-button project-launch-create" id="create-project">
+            <span class="project-launch-icon" aria-hidden="true"><span class="project-icon-plus"></span></span>
+            Создать проект
+          </button>
+          <button type="button" class="project-launch-button" id="open-project">
+            <span class="project-launch-icon" aria-hidden="true"><span class="project-icon-folder"></span></span>
+            Открыть проект
+          </button>
+        </div>
+        <p class="project-launch-status" id="project-open-status" role="status" aria-atomic="true"></p>
+      </div>
+    </section>
+
+    <section class="shell" id="project-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+      <header class="opened-project-header">
+        <h1 id="opened-project-name"></h1>
+        <p><code id="opened-project-path"></code></p>
+        <p class="hint" id="opened-project-notes" hidden></p>
+      </header>
+      <div class="opened-project-layout">
+        <section class="panel opened-project-section" aria-labelledby="opened-project-parameters-title">
+          <h2 id="opened-project-parameters-title">Параметры</h2>
+          <dl class="opened-project-parameters" id="opened-project-parameters"></dl>
+          <details id="opened-project-extra" hidden>
+            <summary>Дополнительные параметры</summary>
+            <dl class="opened-project-parameters" id="opened-project-extra-parameters"></dl>
+          </details>
+        </section>
+        <section class="panel opened-project-section" aria-labelledby="opened-project-files-title">
+          <h2 id="opened-project-files-title">Файлы проекта</h2>
+          <p class="hint" id="opened-project-lock-notice" hidden></p>
+          <ul class="opened-project-list" id="opened-project-files"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section class="shell" id="project-updates" role="tabpanel" aria-labelledby="tab-updates" hidden>
+      <div class="project-update-toolbar">
+        <button type="button" class="secondary" id="check-project-updates">Проверить обновления</button>
+        <label class="project-update-checkbox">
+          <input type="checkbox" id="generate-project-backups" checked>
+          Генерировать .back файлы
+        </label>
+      </div>
+      <p class="hint" id="project-updates-notice" hidden></p>
+      <div class="project-update-groups" id="project-update-groups"></div>
+    </section>
+
+    <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
+      <form id="project-form">
+        <div class="project-parameters" hidden>
+          <table class="parameter-table" aria-label="Шаблонные поля проекта">
+            <thead>
+              <tr><th scope="col">Параметр</th><th scope="col">Значение</th></tr>
+            </thead>
+            <tbody id="primary-parameters"></tbody>
+            <tbody id="extra-parameters" hidden></tbody>
+          </table>
+          <p class="hint parameter-filename">Файл проекта <code id="filename">… .PrjPcb</code></p>
+          <div class="parameter-toolbar">
+            <button type="button" class="text-button" id="toggle-parameters" aria-expanded="false" aria-controls="extra-parameters">Показать дополнительные параметры</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="shell project-split" id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
+      <div class="project-pane-scroll" tabindex="0" role="region" aria-label="Модули каталога">
+        <div class="module-toolbar">
+          <details id="catalog-filter" class="catalog-filter">
+            <summary id="catalog-filter-summary">
+              Каталоги <span id="catalog-count" class="module-count" hidden></span>
+            </summary>
+            <div id="catalogs" class="panel catalog-options"></div>
+          </details>
+          <button type="button" class="secondary" id="refresh-catalogs" title="Перечитать стандартный каталог и обновить теги модулей" disabled>
+            Обновить
+          </button>
+          <input id="module-search" type="search" aria-label="Поиск модулей" placeholder="Поиск по модулям">
+        </div>
+        <div class="tabs module-tabs" role="tablist" aria-label="Тип модуля">
+          <button type="button" id="module-tab-pcb" role="tab" aria-controls="catalog-pcb" data-module-tab="pcb">
+            Платы <span id="count-pcb" class="module-count" hidden></span>
+          </button>
+          <button type="button" id="module-tab-schematic" role="tab" aria-controls="catalog-schematic" data-module-tab="schematic">
+            Схемные листы <span id="count-schematic" class="module-count" hidden></span>
+          </button>
+        </div>
+        <section id="catalog-pcb" role="tabpanel" aria-labelledby="module-tab-pcb">
+          <div id="modules-pcb" class="module-grid"></div>
+          <p class="catalog-empty muted" id="empty-pcb" hidden></p>
+        </section>
+        <section id="catalog-schematic" role="tabpanel" aria-labelledby="module-tab-schematic" hidden>
+          <div id="modules-schematic" class="module-grid"></div>
+          <p class="catalog-empty muted" id="empty-schematic" hidden></p>
+        </section>
+        <section id="catalog-unclassified" class="catalog-unclassified" hidden>
+          <h2>Состояние репозиториев</h2>
+          <div id="modules-unclassified" class="module-grid"></div>
+        </section>
+      </div>
+      <aside class="panel selection" aria-labelledby="selection-title">
+        <h2 class="selection-title" id="selection-title">Состав проекта</h2>
+        <div id="selection" class="selection-list project-pane-scroll" tabindex="0" role="group" aria-labelledby="selection-title"></div>
+      </aside>
+    </section>
+
+    <section class="shell project-split" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
+      <div class="form-panel project-pane-scroll" tabindex="0" role="region" aria-label="Параметры сохранения">
+        <section class="save-section" aria-labelledby="save-path-title">
+          <h2 class="save-section-title" id="save-path-title">Путь сохранения</h2>
+          <label for="destination">Родительская папка</label>
+          <div class="input-with-button">
+            <input id="destination" type="text" readonly placeholder="Папка не выбрана">
+            <button type="button" class="secondary" id="pick-destination">Выбрать</button>
+          </div>
+          <p class="hint">Папка проекта <code id="destination-preview">—</code></p>
+        </section>
+        <fieldset id="project-repository" class="save-section repository-fields">
+          <legend class="save-section-title"><h2>Git</h2></legend>
+          <label for="project-origin">Адрес origin</label>
+          <div class="input-with-button">
+            <input type="text" id="project-origin" placeholder="https://git.example.com/team/project.git" spellcheck="false" autocomplete="off" aria-describedby="project-origin-hint">
+            <button type="button" class="secondary" id="verify-project-origin" disabled>Проверить</button>
+          </div>
+          <p class="hint" id="project-origin-hint">Укажите пустой репозиторий или оставьте поле пустым для работы локально.</p>
+          <p class="hint" id="project-origin-status" role="status" hidden></p>
+          <label class="repository-action" for="project-git-action">Действие после инициализации
+            <select id="project-git-action" aria-describedby="project-git-action-hint">
+              <option value="empty">Ничего не делать</option>
+              <option value="readme">Создать README.md и коммит Init</option>
+              <option value="development">Создать README.md и рабочую ветку</option>
+            </select>
+          </label>
+          <p class="hint" id="project-git-action-hint">Создаётся репозиторий без коммитов.</p>
+          <div class="repository-branches">
+            <label for="project-main-branch">Основная ветка
+              <input type="text" id="project-main-branch" spellcheck="false" autocomplete="off">
+            </label>
+            <label for="project-development-branch">Рабочая ветка
+              <input type="text" id="project-development-branch" spellcheck="false" autocomplete="off" disabled>
+            </label>
+          </div>
+          <label class="repository-commit" for="project-template-commit-message">Сообщение второго коммита
+            <input type="text" id="project-template-commit-message" autocomplete="off" disabled>
+          </label>
+        </fieldset>
+      </div>
+      <aside class="panel selection" aria-labelledby="save-summary-title">
+        <h2 class="selection-title" id="save-summary-title">Файлы проекта</h2>
+        <div id="save-summary" class="selection-list project-pane-scroll" tabindex="0" role="group" aria-labelledby="save-summary-title"></div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="stage-bar" id="creation-stage-bar" hidden>
+    <div class="shell stage-bar-inner">
+      <p class="stage-status" id="stage-status" role="status" aria-atomic="true"></p>
+      <nav class="stage-actions" aria-label="Этапы проекта">
+        <button type="button" class="secondary" id="step-back" hidden>← Назад</button>
+        <button type="button" class="primary" id="step-next">К каталогу →</button>
+        <button type="button" class="primary" id="build-project" hidden>Собрать проект</button>
+      </nav>
+    </div>
+  </footer>
+
+  <footer class="stage-bar" id="update-stage-bar" hidden>
+    <div class="shell stage-bar-inner">
+      <p class="stage-status" id="project-update-status" role="status" aria-atomic="true"></p>
+      <div class="stage-actions">
+        <button type="button" class="primary" id="apply-project-updates" aria-haspopup="dialog" disabled>Обновить проект</button>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="confirm-project-update" class="project-update-dialog" aria-labelledby="confirm-update-title">
+    <form method="dialog" class="project-update-dialog-form">
+      <h2 id="confirm-update-title">Подтвердите обновление проекта</h2>
+      <p id="confirm-update-backups"></p>
+      <ul class="opened-project-list" id="confirm-update-modules"></ul>
+      <div class="stage-actions">
+        <button type="submit" class="secondary" value="cancel" autofocus>Отмена</button>
+        <button type="button" class="primary" id="confirm-apply-updates">Обновить проект</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="change-module-source" class="project-update-dialog" aria-labelledby="module-source-title">
+    <form class="project-update-dialog-form" id="module-source-form">
+      <h2 id="module-source-title">Сменить источник модуля</h2>
+      <p id="module-source-name"></p>
+      <label for="module-source-input">Абсолютный путь или Git-адрес</label>
+      <input type="text" id="module-source-input" spellcheck="false" autocomplete="off" required>
+      <button type="button" class="text-button project-source-folder" id="choose-module-source">Выбрать папку…</button>
+      <p class="hint project-update-warning" id="module-source-error" role="status" hidden></p>
+      <div class="stage-actions">
+        <button type="button" class="secondary" id="cancel-module-source">Отмена</button>
+        <button type="submit" class="primary" id="save-module-source">Сохранить источник</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" class="settings-form">
+      <header class="settings-header">
+        <h2 id="settings-title">Настройки пользователя</h2>
+        <button type="button" class="icon-button" id="close-settings" aria-label="Закрыть настройки">×</button>
+      </header>
+      <nav class="tabs settings-tabs" aria-label="Разделы настроек">
+        <div role="tablist">
+          <button type="button" role="tab" id="settings-tab-interface" aria-controls="settings-interface" data-settings-tab>Интерфейс</button>
+          <button type="button" role="tab" id="settings-tab-places" aria-controls="settings-places" data-settings-tab>Места</button>
+          <button type="button" role="tab" id="settings-tab-catalogs" aria-controls="settings-catalogs" data-settings-tab>Каталоги</button>
+          <button type="button" role="tab" id="settings-tab-project" aria-controls="settings-project" data-settings-tab>Поля проекта</button>
+          <button type="button" role="tab" id="settings-tab-git" aria-controls="settings-git" data-settings-tab>Git</button>
+        </div>
+      </nav>
+      <fieldset id="settings-content" class="settings-content">
+        <section id="settings-interface" role="tabpanel" aria-labelledby="settings-tab-interface">
+          <div class="settings-appearance">
+            <label for="settings-theme">Тема
+              <select id="settings-theme">
+                <option value="dark">Тёмная</option>
+                <option value="light">Светлая</option>
+                <option value="system">Системная</option>
+              </select>
+            </label>
+            <label for="settings-preset">Пресет
+              <select id="settings-preset"></select>
+            </label>
+          </div>
+          <fieldset class="settings-palette">
+            <legend>Цвета темы</legend>
+            <div class="settings-palette-toolbar">
+              <label for="settings-palette-variant" id="settings-palette-variant-field" hidden>Палитра
+                <select id="settings-palette-variant">
+                  <option value="dark">Тёмная</option>
+                  <option value="light">Светлая</option>
+                </select>
+              </label>
+              <button type="button" class="text-button" id="reset-palette">Сбросить цвета</button>
+            </div>
+            <div id="settings-colors" class="settings-colors"></div>
+          </fieldset>
+        </section>
+        <section id="settings-places" role="tabpanel" aria-labelledby="settings-tab-places" hidden>
+          <label for="settings-destination">Папка проектов Altium по умолчанию</label>
+          <div class="input-with-button">
+            <input type="text" id="settings-destination" placeholder="Папка не задана" spellcheck="false">
+            <button type="button" class="secondary" id="pick-settings-destination">Выбрать</button>
+          </div>
+        </section>
+        <section id="settings-catalogs" role="tabpanel" aria-labelledby="settings-tab-catalogs" hidden>
+          <div class="settings-catalog-toolbar">
+            <button type="button" class="secondary" id="settings-pick-catalog">Подключить JSON</button>
+            <div class="settings-cache">
+              <div>
+                <label><input type="checkbox" id="settings-cache" aria-describedby="settings-cache-hint"> Кэшировать модули</label>
+                <p class="hint" id="settings-cache-hint">Доступ к загруженным модулям офлайн.</p>
+              </div>
+              <button type="button" class="text-button" id="clear-module-cache">Очистить кэш</button>
+            </div>
+          </div>
+          <h3 id="settings-catalog-list-title">Подключённые каталоги</h3>
+          <ul id="settings-catalog-list" class="settings-catalog-list" tabindex="0" aria-labelledby="settings-catalog-list-title"></ul>
+        </section>
+        <section id="settings-project" role="tabpanel" aria-labelledby="settings-tab-project" hidden>
+          <div class="source-heading">
+            <p class="hint">Значения подставляются при заполнении нового проекта.</p>
+            <button type="button" class="text-button" id="reset-project-defaults">Сбросить значения</button>
+          </div>
+          <div id="settings-project-fields"></div>
+        </section>
+        <section id="settings-git" class="repository-fields" role="tabpanel" aria-labelledby="settings-tab-git" hidden>
+          <p class="hint">Эти значения подставляются на вкладке «Сохранение» при создании проекта.</p>
+          <label for="settings-git-action">Действие после инициализации
+            <select id="settings-git-action"></select>
+          </label>
+          <div class="repository-branches">
+            <label for="settings-git-main-branch">Основная ветка
+              <input type="text" id="settings-git-main-branch" spellcheck="false" autocomplete="off">
+            </label>
+            <label for="settings-git-development-branch">Рабочая ветка
+              <input type="text" id="settings-git-development-branch" spellcheck="false" autocomplete="off">
+            </label>
+          </div>
+          <label class="repository-commit" for="settings-git-template-commit-message">Сообщение второго коммита
+            <input type="text" id="settings-git-template-commit-message" autocomplete="off">
+          </label>
+        </section>
+      </fieldset>
+      <footer class="settings-footer">
+        <p id="settings-status" class="hint" role="status" aria-atomic="true"></p>
+        <div class="stage-actions">
+          <button type="button" class="secondary" id="cancel-settings">Отмена</button>
+          <button type="submit" class="primary" id="save-settings">Сохранить</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

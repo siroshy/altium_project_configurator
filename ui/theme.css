@@ -1,0 +1,44 @@
+:root {
+  color-scheme: dark;
+  /* Значения «Сланца» до загрузки пользовательских настроек. */
+  --background: #17191e;
+  --surface: #22252c;
+  --raised: #30333a;
+  --page-text: #e5e9f2;
+  --page-quiet: #a7adb9;
+  --page-accent: #729bff;
+  --page-error: #ef8294;
+  --surface-text: var(--page-text);
+  --surface-quiet: var(--page-quiet);
+  --surface-accent: var(--page-accent);
+  --surface-error: var(--page-error);
+  --raised-text: var(--page-text);
+  --raised-quiet: var(--page-quiet);
+  --raised-accent: var(--page-accent);
+  --accent-fill: #729bff;
+  --accent-ink: #000;
+  --accent-hover-tint: #fff;
+  --input-line: color-mix(in srgb, var(--raised) 57%, var(--raised-text));
+  --text: var(--page-text);
+  --quiet: var(--page-quiet);
+  --accent: var(--page-accent);
+  --error: var(--page-error);
+  color: var(--text);
+  background: var(--background);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+/* На сплошных поверхностях используем цвета, рассчитанные для их собственного фона. */
+.panel, #settings-dialog, .project-overview-details, .project-launch-button {
+  --text: var(--surface-text);
+  --quiet: var(--surface-quiet);
+  --accent: var(--surface-accent);
+  --error: var(--surface-error);
+  color: var(--text);
+}
+
+:root, .panel, #settings-dialog, .project-overview-details {
+  --line: color-mix(in srgb, var(--text) 20%, transparent);
+  --heading: var(--text);
+}

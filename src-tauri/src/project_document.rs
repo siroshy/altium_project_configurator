@@ -1,0 +1,127 @@
+use std::{borrow::Cow, path::Path};
+
+#[derive(Default)]
+pub struct ProjectDocument {
+    pub paths: Vec<String>,
+    pub parameters: Vec<(String, String)>,
+}
+
+impl ProjectDocument {
+    pub fn parse(bytes: &[u8]) -> Result<Self, String> {
+        let contents = decode(bytes).ok_or("Не удалось прочитать параметры и список файлов .PrjPcb. Поддерживаются UTF-8 и UTF-16 с BOM.")?;
+        let mut document = Self::default();
+        let mut section = Section::default();
+        // Altium хранит каждый параметр и ссылку на документ в отдельных
+        // пронумерованных секциях. Порядок свойств внутри секции произвольный.
+        for line in contents.lines().map(str::trim) {
+            if let Some(header) = line
+                .strip_prefix('[')
+                .and_then(|line| line.strip_suffix(']'))
+            {
+                section.finish(&mut document);
+                section = Section::from_header(header);
+            } else if let Some((key, value)) = line.split_once('=') {
+                section.set(key.trim(), value.trim());
+            }
+        }
+        section.finish(&mut document);
+        Ok(document)
+    }
+
+    pub fn references_root_file(&self, file_name: &str) -> bool {
+        self.paths
+            .iter()
+            .any(|path| matches_root_file(path, file_name))
+    }
+}
+
+pub fn matches_root_file(project_path: &str, file_name: &str) -> bool {
+    // В lock версии 1 записываются только имена файлов в корне проекта.
+    // Совпадение имени в чужом или вложенном каталоге не делает файл модулем.
+    let path = project_path.replace('\\', "/");
+    let path = path.trim_start_matches("./");
+    !path.contains('/')
+        && (path == file_name || cfg!(windows) && path.eq_ignore_ascii_case(file_name))
+}
+
+pub fn document_exists(directory: &Path, project_path: &str) -> Option<bool> {
+    let path = project_path.replace('\\', "/");
+    if path.contains(':') || Path::new(&path).has_root() || path.split('/').any(|part| part == "..")
+    {
+        return None;
+    }
+    Some(directory.join(path).is_file())
+}
+
+#[derive(Default)]
+enum Section {
+    #[default]
+    Other,
+    Document(Option<String>),
+    Parameter {
+        name: Option<String>,
+        value: Option<String>,
+    },
+}
+
+impl Section {
+    fn from_header(header: &str) -> Self {
+        let header = header.to_ascii_lowercase();
+        let numbered = |prefix| {
+            header.strip_prefix(prefix).is_some_and(|number| {
+                !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+            })
+        };
+        if numbered("document") {
+            Self::Document(None)
+        } else if numbered("parameter") {
+            Self::Parameter {
+                name: None,
+                value: None,
+            }
+        } else {
+            Self::Other
+        }
+    }
+
+    fn set(&mut self, key: &str, text: &str) {
+        let field = match self {
+            Self::Document(path) if key.eq_ignore_ascii_case("DocumentPath") => path,
+            Self::Parameter { name, .. } if key.eq_ignore_ascii_case("Name") => name,
+            Self::Parameter { value, .. } if key.eq_ignore_ascii_case("Value") => value,
+            _ => return,
+        };
+        *field = Some(text.to_owned());
+    }
+
+    fn finish(self, project: &mut ProjectDocument) {
+        match self {
+            Self::Document(Some(path)) if !path.is_empty() => project.paths.push(path),
+            Self::Parameter {
+                name: Some(name),
+                value: Some(value),
+            } if !name.is_empty() && !value.is_empty() => {
+                project.parameters.push((name, value));
+            }
+            _ => {}
+        }
+    }
+}
+
+fn decode(bytes: &[u8]) -> Option<Cow<'_, str>> {
+    for (bom, read_unit) in [
+        ([0xff, 0xfe], u16::from_le_bytes as fn([u8; 2]) -> u16),
+        ([0xfe, 0xff], u16::from_be_bytes),
+    ] {
+        if let Some(bytes) = bytes.strip_prefix(&bom) {
+            let (pairs, remainder) = bytes.as_chunks();
+            if !remainder.is_empty() {
+                return None;
+            }
+            let units: Vec<_> = pairs.iter().copied().map(read_unit).collect();
+            return String::from_utf16(&units).ok().map(Cow::Owned);
+        }
+    }
+    let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
+    std::str::from_utf8(bytes).ok().map(Cow::Borrowed)
+}
