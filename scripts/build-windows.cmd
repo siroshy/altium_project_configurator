@@ -1,22 +1,34 @@
 @echo off
-setlocal
+setlocal DisableDelayedExpansion
 
 pushd "%~dp0.." || exit /b 1
 
-where cargo.exe >nul 2>&1
-if errorlevel 1 (
-    >&2 echo Cargo was not found. Install Rust with rustup.
-    popd
-    exit /b 1
+where.exe cargo.exe >nul 2>&1 || (
+    >&2 echo Cargo was not found. Install Rust for Windows with rustup.
+    goto :failed
 )
-cargo.exe tauri --version >nul 2>&1
-if errorlevel 1 (
-    >&2 echo Tauri CLI was not found. Run cargo install tauri-cli --version 2 --locked.
-    popd
-    exit /b 1
+wsl.exe --exec true >nul 2>&1 || (
+    >&2 echo WSL is unavailable. Install an x86-64 Linux distribution with wsl --install.
+    goto :failed
 )
 
-cargo.exe tauri build --bundles nsis -- --locked
-set "build_status=%errorlevel%"
+set "app_name=altium-project-configurator"
+set "windows_target=x86_64-pc-windows-msvc"
+set "windows_target_dir=src-tauri/target/windows-native"
+
+rem Keep native MSVC build files separate from the Linux-hosted Cargo cache used in WSL.
+echo Building the Windows debug executable...
+cargo.exe build --manifest-path src-tauri/Cargo.toml --target-dir "%windows_target_dir%" ^
+    --locked --profile dev --bin "%app_name%" --features custom-protocol --target "%windows_target%"
+if errorlevel 1 goto :failed
+
+rem WSL inherits the repository working directory. The Linux script publishes both executables together.
+wsl.exe --exec bash ./scripts/build-linux.sh --windows-exe "%windows_target_dir%/%windows_target%/debug/%app_name%.exe"
+if errorlevel 1 goto :failed
+
 popd
-exit /b %build_status%
+exit /b 0
+
+:failed
+popd
+exit /b 1

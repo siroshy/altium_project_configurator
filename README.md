@@ -12,16 +12,39 @@
 cargo run --locked --manifest-path src-tauri/Cargo.toml
 ```
 
+## Сборка отладочных исполняемых файлов
+
+Запустите один скрипт из корня репозитория. Он соберёт обе версии для x86-64 и положит их в `dist/`.
+
+| Система сборки | Команда |
+|---|---|
+| Linux | `./scripts/build-linux.sh` |
+| Windows | `.\scripts\build-windows.cmd` |
+
+- `dist/altium-project-configurator` — Linux.
+- `dist/altium-project-configurator.exe` — Windows.
+
+Обе версии собираются в профиле `dev` с зависимостями из `src-tauri/Cargo.lock`. Интерфейс встроен в исполняемые файлы. Символы Windows (`.pdb`) находятся рядом с исходным `.exe` в `src-tauri/target/x86_64-pc-windows-msvc/debug/` при сборке на Linux и в `src-tauri/target/windows-native/x86_64-pc-windows-msvc/debug/` при сборке на Windows.
+
+На Linux установите Rust и [системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/), а для сборки `.exe` дополнительно установите Clang, LLD и LLVM (`clang lld llvm` в Debian/Ubuntu). Затем выполните команды ниже. При первом запуске `cargo-xwin` загрузит Windows SDK. [Кросс-компиляция в Tauri](https://tauri.app/distribute/windows-installer/#cross-compiling-windows-applications)
+
+```sh
+rustup target add x86_64-pc-windows-msvc
+cargo install --locked cargo-xwin
+```
+
+На Windows установите Rust для MSVC, [системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/) и [WSL](https://learn.microsoft.com/windows/wsl/install) с дистрибутивом x86-64 по умолчанию. Внутри WSL установите Linux-версию Rust и системные зависимости Tauri для Linux. Windows-скрипт собирает `.exe` средствами MSVC, а Linux-версию — в WSL из той же рабочей копии.
+
+Для запуска приложения нужны WebKitGTK 4.1 в Linux и WebView2 Runtime в Windows.
+
 ## Сборка установщиков
 
-Установите Tauri CLI командой `cargo install tauri-cli --version 2 --locked`. Собирайте установщик на целевой ОС. [Системные зависимости Tauri](https://v2.tauri.app/start/prerequisites/)
+Установите Tauri CLI командой `cargo install tauri-cli --version 2 --locked`. Запустите сборку на целевой ОС из корня репозитория.
 
-| Система | Команда из корня репозитория | Результат |
+| Система | Команда | Результат |
 |---|---|---|
-| Linux | `./scripts/build-linux.sh` | `.deb` в `src-tauri/target/release/bundle/deb/` |
-| Windows | `.\scripts\build-windows.cmd` | `-setup.exe` в `src-tauri/target/release/bundle/nsis/` |
-
-Оба скрипта используют зависимости из `src-tauri/Cargo.lock`.
+| Linux | `cargo tauri build --bundles deb -- --locked` | `.deb` в `src-tauri/target/release/bundle/deb/` |
+| Windows | `cargo tauri build --bundles nsis -- --locked` | `-setup.exe` в `src-tauri/target/release/bundle/nsis/` |
 
 ## Сборка проекта
 
