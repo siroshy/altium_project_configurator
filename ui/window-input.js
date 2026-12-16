@@ -1,3 +1,6 @@
+// Обработка ввода окна: подавление подсветки :hover после смены
+// активности, клавиатурная навигация и отключение масштаба WebView.
+
 "use strict";
 
 const zoomKeys = new Set(["+", "=", "-", "0"]);
@@ -6,11 +9,17 @@ const navigationControlSelector = '.settings-trigger, [role="tab"]';
 const inputStateRoot = document.documentElement;
 let hoveredNavigationControl = null;
 
+/**
+ * Снимает программную подсветку наведения с элемента навигации.
+ */
 function clearNavigationHover() {
   hoveredNavigationControl?.removeAttribute("data-pointer-hover");
   hoveredNavigationControl = null;
 }
 
+/**
+ * Отмечает окно неактивным и сбрасывает подсветку наведения.
+ */
 function setWindowInactive(inactive) {
   inputStateRoot.toggleAttribute("data-window-inactive", inactive);
   if (inactive) clearNavigationHover();

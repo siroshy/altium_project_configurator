@@ -37,6 +37,17 @@ cargo install --locked cargo-xwin
 
 Для запуска приложения нужны WebKitGTK 4.1 в Linux и WebView2 Runtime в Windows.
 
+## Сборка документации RustDoc
+
+Документация строится из комментариев `//!`, `///` и `//` в исходниках `src-tauri/src`. Скрипт передаёт Cargo флаги `--locked`, `--no-deps` и `--document-private-items`: последний нужен, потому что приложение собрано как бинарный крейт и почти все модули и функции приватные.
+
+| Система | Команда | Открыть в браузере |
+|---|---|---|
+| Linux | `./scripts/build-rustdoc.sh` | `./scripts/build-rustdoc.sh --open` |
+| Windows | `.\scripts\build-rustdoc.cmd` | `.\scripts\build-rustdoc.cmd --open` |
+
+Готовый HTML сохраняется в `docs/altium_project_configurator/index.html` (папка `docs/` в корне репозитория добавлена в `.gitignore`). Для сборки достаточно установленного Rust с `rustdoc`; Git и системные библиотеки Tauri для документации не требуются.
+
 ## Сборка установщиков
 
 Установите Tauri CLI командой `cargo install tauri-cli --version 2 --locked`. Запустите сборку на целевой ОС из корня репозитория.

@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Altium Project Configurator</title>
+  <!-- Стили: тема, основной интерфейс, главная и режим открытого проекта. -->
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="project-modes.css">
   <link rel="stylesheet" href="existing-project.css">
+  <!-- Скрипты подключаются по порядку: сначала общие помощники, затем режимы и формы. -->
   <script defer src="window-input.js"></script>
   <script defer src="project-output-files.js"></script>
   <script defer src="app.js"></script>
@@ -21,6 +23,7 @@
   <script defer src="project-modes.js"></script>
 </head>
 <body>
+  <!-- Верхняя панель с названием приложения и кнопкой настроек. -->
   <header class="masthead">
     <div class="shell masthead-inner">
       <img class="brand-mark" src="assets/chip.png" alt="">
@@ -29,6 +32,7 @@
     </div>
   </header>
 
+  <!-- Навигация внутри режима создания или открытого проекта. -->
   <nav class="main-nav" id="project-navigation" aria-label="Навигация по проекту" hidden>
     <div class="shell project-navigation-inner">
       <button type="button" class="project-home-button" id="show-home"><span aria-hidden="true">←</span> Главная</button>
@@ -45,6 +49,7 @@
   </nav>
 
   <main class="workspace" id="workspace">
+    <!-- Главная: выбор создания нового проекта или открытия существующего. -->
     <section class="shell project-launch" id="home" aria-labelledby="home-title">
       <div class="project-launch-content">
         <h1 id="home-title">Проекты Altium</h1>
@@ -62,6 +67,7 @@
       </div>
     </section>
 
+    <!-- Режим открытого проекта: обзор параметров, файлов и сведения Git. -->
     <section class="shell" id="project-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
       <header class="opened-project-header">
         <h1 id="opened-project-name"></h1>
@@ -85,6 +91,7 @@
       </div>
     </section>
 
+    <!-- Вкладка обновления модулей открытого проекта. -->
     <section class="shell" id="project-updates" role="tabpanel" aria-labelledby="tab-updates" hidden>
       <div class="project-update-toolbar">
         <button type="button" class="secondary" id="check-project-updates">Проверить обновления</button>
@@ -97,6 +104,7 @@
       <div class="project-update-groups" id="project-update-groups"></div>
     </section>
 
+    <!-- Этап создания проекта: параметры шаблона и имя файла .PrjPcb. -->
     <section class="shell" id="project" role="tabpanel" aria-labelledby="tab-project" hidden>
       <form id="project-form">
         <div class="project-parameters" hidden>
@@ -115,6 +123,7 @@
       </form>
     </section>
 
+    <!-- Этап выбора модулей: фильтр каталогов, карточки модулей и состав проекта. -->
     <section class="shell project-split" id="catalog" role="tabpanel" aria-labelledby="tab-catalog" hidden>
       <div class="project-pane-scroll" tabindex="0" role="region" aria-label="Модули каталога">
         <div class="module-toolbar">
@@ -156,6 +165,7 @@
       </aside>
     </section>
 
+    <!-- Этап сохранения: папка назначения, настройки Git, имена файлов и сборка. -->
     <section class="shell project-split" id="save" role="tabpanel" aria-labelledby="tab-save" hidden>
       <div class="form-panel project-pane-scroll" tabindex="0" role="region" aria-label="Параметры сохранения">
         <section class="save-section" aria-labelledby="save-path-title">
@@ -204,6 +214,7 @@
     </section>
   </main>
 
+  <!-- Нижняя панель переходов между этапами создания проекта. -->
   <footer class="stage-bar" id="creation-stage-bar" hidden>
     <div class="shell stage-bar-inner">
       <p class="stage-status" id="stage-status" role="status" aria-atomic="true"></p>
@@ -215,6 +226,7 @@
     </div>
   </footer>
 
+  <!-- Нижняя панель открытого проекта с действиями обновления. -->
   <footer class="stage-bar" id="update-stage-bar" hidden>
     <div class="shell stage-bar-inner">
       <p class="stage-status" id="project-update-status" role="status" aria-atomic="true"></p>
@@ -224,6 +236,7 @@
     </div>
   </footer>
 
+  <!-- Диалоги подтверждения обновления и смены источника модуля. -->
   <dialog id="confirm-project-update" class="project-update-dialog" aria-labelledby="confirm-update-title">
     <form method="dialog" class="project-update-dialog-form">
       <h2 id="confirm-update-title">Подтвердите обновление проекта</h2>
@@ -251,6 +264,7 @@
     </form>
   </dialog>
 
+  <!-- Диалог настроек пользователя с вкладками интерфейса, каталогов, полей и Git. -->
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <form id="settings-form" class="settings-form">
       <header class="settings-header">

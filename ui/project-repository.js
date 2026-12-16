@@ -1,3 +1,6 @@
+// Поля инициализации Git в форме сохранения проекта и проверка
+// удалённого origin.
+
 "use strict";
 
 // Встроенные значения для профилей, в которых ещё нет настроек Git.
@@ -29,10 +32,16 @@ const gitActionHints = {
 };
 let originCheckSequence = 0;
 
+/**
+ * Возвращает значение поля Git из настроек или встроенное значение.
+ */
 function projectGitDefault(field, gitSettings) {
   return gitSettings?.[field] ?? builtInProjectGitDefaults[field];
 }
 
+/**
+ * Переносит настройки Git в форму проекта, не затирая ручные правки.
+ */
 function applyProjectGitDefaults(gitSettings) {
   // Обновление настроек не должно затирать ручные правки в черновике проекта.
   for (const [field, input] of Object.entries(projectGitFields)) {
@@ -41,6 +50,9 @@ function applyProjectGitDefaults(gitSettings) {
   updateProjectGitAction();
 }
 
+/**
+ * Собирает параметры инициализации Git для запроса сборки.
+ */
 function projectRepositoryRequest() {
   const action = projectGitAction.value;
   return {
@@ -54,6 +66,9 @@ function projectRepositoryRequest() {
   };
 }
 
+/**
+ * Показывает результат проверки origin в форме.
+ */
 function setProjectOriginStatus(text = "", kind = "") {
   const status = $("project-origin-status");
   status.textContent = text;
@@ -61,12 +76,18 @@ function setProjectOriginStatus(text = "", kind = "") {
   status.hidden = !text;
 }
 
+/**
+ * Сбрасывает результат предыдущей проверки origin и счётчик ответов.
+ */
 function resetProjectOriginCheck() {
   originCheckSequence += 1;
   verifyOriginButton.disabled = !projectOrigin.value.trim();
   setProjectOriginStatus();
 }
 
+/**
+ * Блокирует настройки Git на время сборки или проверки.
+ */
 function setProjectRepositoryBusy(busy) {
   // Сборка проверяет origin заново. Предыдущий результат уже не описывает
   // состояние репозитория в момент сборки.
@@ -74,6 +95,9 @@ function setProjectRepositoryBusy(busy) {
   repositoryControls.disabled = busy;
 }
 
+/**
+ * Показывает поля, нужные для выбранного действия Git.
+ */
 function updateProjectGitAction() {
   const usesDevelopmentBranch = projectGitAction.value === "development";
   developmentBranch.disabled = !usesDevelopmentBranch;

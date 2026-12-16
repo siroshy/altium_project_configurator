@@ -1,3 +1,5 @@
+/* Основные стили интерфейса: оболочка, панели, формы, каталоги, модули и настройки. */
+
 :root {
   font: 16px/1.5 system-ui, sans-serif;
   --mono: ui-monospace, monospace;

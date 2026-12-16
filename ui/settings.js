@@ -1,3 +1,6 @@
+// Диалог настроек: тема, каталоги, кэш модулей, значения полей
+// проекта по умолчанию и параметры инициализации Git.
+
 "use strict";
 
 const settingsTabs = [...document.querySelectorAll("[data-settings-tab]")];
@@ -22,16 +25,26 @@ let settingsCatalogs = new Map();
 let settingsBusy = false;
 let settingsLoadError = "";
 
+/**
+ * Проверяет, можно ли сохранить значение по умолчанию для поля.
+ */
 function allowsProjectDefault(field) {
   return !field.readOnly && !field.projectSpecific;
 }
 
+/**
+ * Заполняет поля Git в настройках сохранёнными или встроенными значениями.
+ */
 function renderGitSettings() {
   for (const [field, input] of Object.entries(settingsGitFields)) {
     input.value = projectGitDefault(field, userSettings.git);
   }
 }
 
+/**
+ * Собирает значения Git из формы настроек; пустые поля означают встроенные
+ * значения.
+ */
 function gitSettingsForSave() {
   // Очистка поля возвращает встроенное значение при автоподстановке.
   return Object.fromEntries(Object.entries(settingsGitFields).map(([field, input]) => [
@@ -39,6 +52,9 @@ function gitSettingsForSave() {
   ]));
 }
 
+/**
+ * Возвращает значение поля проекта по умолчанию с учётом текущего месяца.
+ */
 function projectFieldDefault(field) {
   const defaults = userSettings.projectDefaults;
   if (allowsProjectDefault(field) && Object.hasOwn(defaults, field.key)) return defaults[field.key];
@@ -52,6 +68,9 @@ function projectFieldDefault(field) {
   return field.defaultValue ?? "";
 }
 
+/**
+ * Показывает сообщение или ошибку в диалоге настроек.
+ */
 function setSettingsStatus(text = "", kind = "") {
   const status = $("settings-status");
   status.textContent = text;
@@ -59,6 +78,9 @@ function setSettingsStatus(text = "", kind = "") {
   status.title = text;
 }
 
+/**
+ * Блокирует элементы диалога настроек на время операции.
+ */
 function setSettingsBusy(busy) {
   settingsBusy = busy;
   for (const id of ["settings-content", "close-settings", "cancel-settings", "save-settings"]) {
@@ -66,6 +88,9 @@ function setSettingsBusy(busy) {
   }
 }
 
+/**
+ * Отрисовывает подключённые каталоги в настройках с возможностью удаления.
+ */
 function renderSettingsCatalogs() {
   const list = $("settings-catalog-list");
   list.replaceChildren();
@@ -106,6 +131,9 @@ function renderSettingsCatalogs() {
   }
 }
 
+/**
+ * Строит поля значений по умолчанию для групп параметров проекта.
+ */
 function renderDefaultFields() {
   const container = $("settings-project-fields");
   container.replaceChildren();
@@ -138,6 +166,9 @@ function renderDefaultFields() {
   }
 }
 
+/**
+ * Загружает выбранные каталоги и добавляет успешно прочитанные в настройки.
+ */
 async function addSettingsCatalogs(load) {
   if (settingsBusy) return;
   setSettingsBusy(true);
@@ -163,6 +194,9 @@ async function addSettingsCatalogs(load) {
   }
 }
 
+/**
+ * Переключает вкладку диалога настроек и сбрасывает её прокрутку.
+ */
 function showSettingsTab(tab, focus) {
   activateTabs(settingsTabs, tab, focus);
   $("settings-content").scrollTop = 0;
@@ -278,6 +312,9 @@ $("settings-form").addEventListener("submit", async (event) => {
   }
 });
 
+/**
+ * Загружает настройки, схему полей проекта и стандартный каталог при старте.
+ */
 async function initializeSettings() {
   const [settings, fields] = await Promise.allSettled([
     invoke("load_settings"), invoke("project_fields"), loadStandardCatalog(),

@@ -1,2 +1,4 @@
 /scripts/build-linux.sh text eol=lf
 /scripts/build-windows.cmd text eol=crlf
+/scripts/build-rustdoc.sh text eol=lf
+/scripts/build-rustdoc.cmd text eol=crlf

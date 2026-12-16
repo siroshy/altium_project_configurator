@@ -1,3 +1,10 @@
+//! Транзакционная замена файлов проекта при обновлении модулей.
+//!
+//! Перед публикацией исходные файлы копируются во временную папку, а новые
+//! версии готовятся отдельными временными файлами. Затем каждый файл
+//! проверяется по SHA-256 и заменяется целиком. При ошибке уже заменённые
+//! файлы восстанавливаются из подготовленных копий.
+
 use crate::storage::sha256_file;
 use std::{
     ffi::OsString,
@@ -7,11 +14,16 @@ use std::{
 };
 use tempfile::{NamedTempFile, TempDir};
 
-pub fn lock_project(path: &Path) -> Result<File, String> {
+/// Блокирует файл `.PrjPcb` и возвращает открытый файл-сторож.
+///
+/// Блокировка остаётся активной, пока жив возвращённый [`File`]. Файл
+/// проекта не заменяется, поэтому другие экземпляры приложения используют
+/// ту же блокировку для проверки и публикации изменений.
+pub fn lock_project_file(path: &Path) -> Result<File, String> {
     if !path.is_absolute() {
         return Err("Для обновления откройте проект через диалог выбора файла.".into());
     }
-    ensure_regular(path)?;
+    ensure_regular_file(path)?;
     let file = File::open(path)
         .map_err(|error| format!("Не удалось открыть «{}». {error}", path.display()))?;
     // Блокируем .PrjPcb на время публикации. Этот файл остаётся на месте,
@@ -21,14 +33,19 @@ pub fn lock_project(path: &Path) -> Result<File, String> {
     Ok(file)
 }
 
-pub fn read_locked_project(file: &mut File) -> Result<Vec<u8>, String> {
+/// Перечитывает содержимое уже заблокированного `.PrjPcb`.
+pub fn read_project_file(file: &mut File) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
         .map_err(|error| format!("Не удалось перечитать .PrjPcb. {error}"))?;
     Ok(bytes)
 }
 
-fn ensure_regular(path: &Path) -> Result<fs::Metadata, String> {
+/// Проверяет, что путь указывает на обычный файл, а не на ссылку или папку.
+///
+/// Используется `symlink_metadata`, чтобы не следовать по символической
+/// ссылке и не заменить файл за её пределами.
+fn ensure_regular_file(path: &Path) -> Result<fs::Metadata, String> {
     let metadata = path
         .symlink_metadata()
         .map_err(|error| format!("Не удалось проверить «{}». {error}", path.display()))?;
@@ -38,28 +55,45 @@ fn ensure_regular(path: &Path) -> Result<fs::Metadata, String> {
     Ok(metadata)
 }
 
-pub fn file_hash(path: &Path) -> Result<String, String> {
-    ensure_regular(path)?;
+/// Вычисляет SHA-256 обычного файла с проверкой его типа.
+pub fn regular_file_hash(path: &Path) -> Result<String, String> {
+    ensure_regular_file(path)?;
     sha256_file(path)
         .map_err(|error| format!("Не удалось вычислить хеш «{}». {error}", path.display()))
 }
 
-pub fn stage(directory: &Path) -> Result<TempDir, String> {
+/// Создаёт временную папку для подготовки обновления рядом с проектом.
+///
+/// Папка должна находиться на том же носителе, что и заменяемые файлы,
+/// чтобы переименование временных файлов было атомарным.
+pub fn create_update_stage(directory: &Path) -> Result<TempDir, String> {
     tempfile::Builder::new()
         .prefix(".altium-update-")
         .tempdir_in(directory)
         .map_err(|error| format!("Не удалось подготовить файлы обновления. {error}"))
 }
 
+/// Подготовленная замена одного файла проекта.
 pub struct Replacement {
+    /// Заменяемый файл в папке проекта.
     target: PathBuf,
+    /// Ожидаемый SHA-256 файла до замены.
     expected_hash: String,
+    /// Временная копия исходного файла для отката.
     original: NamedTempFile,
+    /// Временный файл с новой версией документа.
     replacement: NamedTempFile,
+    /// Нужно ли создавать резервную копию `.back` при публикации.
     backup: bool,
 }
 
 impl Replacement {
+    /// Готовит замену файла, не изменяя его на диске.
+    ///
+    /// Исходный файл копируется во временную папку и сверяется с
+    /// `expected_hash`. Новая версия записывается замыканием `write` в
+    /// отдельный временный файл, после чего получает права исходного и
+    /// синхронизируется с диском.
     pub fn prepare(
         stage: &Path,
         target: PathBuf,
@@ -67,13 +101,17 @@ impl Replacement {
         backup: bool,
         write: impl FnOnce(&Path) -> Result<(), String>,
     ) -> Result<Self, String> {
-        let metadata = ensure_regular(&target)?;
-        let original = temporary_file(stage)?;
-        copy(&target, original.path())?;
-        if file_hash(original.path())? != expected_hash {
-            return Err(file_changed(&target));
+        let metadata = ensure_regular_file(&target)?;
+        // Сначала сохраняем исходник: он понадобится и для сверки хеша,
+        // и для отката после неудачной публикации.
+        let original = temporary_update_file(stage)?;
+        copy_file(&target, original.path())?;
+        if regular_file_hash(original.path())? != expected_hash {
+            return Err(file_changed_message(&target));
         }
-        let replacement = temporary_file(stage)?;
+        // Готовим новую версию во временном файле, чтобы не трогать
+        // целевой документ до общей проверки перед публикацией.
+        let replacement = temporary_update_file(stage)?;
         write(replacement.path())?;
         replacement
             .as_file()
@@ -94,17 +132,25 @@ impl Replacement {
         })
     }
 
-    pub fn hash(&self) -> Result<String, String> {
-        file_hash(self.replacement.path())
+    /// Вычисляет SHA-256 новой версии документа.
+    pub fn replacement_hash(&self) -> Result<String, String> {
+        regular_file_hash(self.replacement.path())
     }
 }
 
-pub fn publish(stage: TempDir, replacements: Vec<Replacement>) -> Result<(), String> {
+/// Публикует подготовленные замены и при необходимости создаёт `.back`.
+///
+/// Сначала создаются все резервные копии, затем файлы заменяются по очереди
+/// с повторной проверкой хеша. При ошибке созданные копии удаляются, а уже
+/// заменённые документы восстанавливаются из исходных временных копий.
+pub fn publish_replacements(stage: TempDir, replacements: Vec<Replacement>) -> Result<(), String> {
+    // Резервные копии создаём до замен, чтобы их ошибка не оставила
+    // проект частично обновлённым.
     let mut backups = Vec::new();
     for replacement in replacements.iter().filter(|replacement| replacement.backup) {
-        match create_backup(stage.path(), replacement) {
+        match create_backup_copy(stage.path(), replacement) {
             Ok(path) => backups.push(path),
-            Err(error) => return Err(remove_backups(error, backups)),
+            Err(error) => return Err(remove_backup_copies(error, backups)),
         }
     }
 
@@ -112,15 +158,15 @@ pub fn publish(stage: TempDir, replacements: Vec<Replacement>) -> Result<(), Str
     for replacement in replacements {
         // Сверяем содержимое непосредственно перед каждой заменой, включая
         // lock. Копирование .back могло занять время после подготовки файлов.
-        let current = file_hash(&replacement.target).and_then(|current| {
+        let current = regular_file_hash(&replacement.target).and_then(|current| {
             if current == replacement.expected_hash {
                 Ok(())
             } else {
-                Err(file_changed(&replacement.target))
+                Err(file_changed_message(&replacement.target))
             }
         });
         if let Err(error) = current {
-            return Err(rollback(stage, applied, backups, error));
+            return Err(rollback_replacements(stage, applied, backups, error));
         }
         // Каждый файл заменяется целиком. Если замена прервалась, возвращаем
         // уже опубликованные файлы из подготовленных копий в обратном порядке.
@@ -130,16 +176,21 @@ pub fn publish(stage: TempDir, replacements: Vec<Replacement>) -> Result<(), Str
                 replacement.target.display(),
                 error.error
             );
-            return Err(rollback(stage, applied, backups, error));
+            return Err(rollback_replacements(stage, applied, backups, error));
         }
         applied.push((replacement.target, replacement.original));
     }
     Ok(())
 }
 
-fn create_backup(stage: &Path, replacement: &Replacement) -> Result<PathBuf, String> {
-    let mut temporary = temporary_file(stage)?;
-    copy(replacement.original.path(), temporary.path())?;
+/// Создаёт резервную копию исходного файла с именем `*.back`.
+///
+/// Если файл с таким именем уже существует, используется следующий свободный
+/// номер: `*.1.back`, `*.2.back` и так далее. Имя занимается атомарно через
+/// `persist_noclobber`, чтобы не перезаписать чужую копию.
+fn create_backup_copy(stage: &Path, replacement: &Replacement) -> Result<PathBuf, String> {
+    let mut temporary = temporary_update_file(stage)?;
+    copy_file(replacement.original.path(), temporary.path())?;
     temporary.as_file().sync_all().map_err(|error| {
         format!(
             "Не удалось сохранить копию «{}». {error}",
@@ -147,6 +198,7 @@ fn create_backup(stage: &Path, replacement: &Replacement) -> Result<PathBuf, Str
         )
     })?;
     for index in 0.. {
+        // Первая копия получает суффикс .back, следующие — .1.back, .2.back.
         let mut name = OsString::from(replacement.target.as_os_str());
         if index != 0 {
             name.push(format!(".{index}"));
@@ -155,7 +207,10 @@ fn create_backup(stage: &Path, replacement: &Replacement) -> Result<PathBuf, Str
         let backup = PathBuf::from(name);
         match temporary.persist_noclobber(&backup) {
             Ok(_) => return Ok(backup),
-            Err(error) if error.error.kind() == ErrorKind::AlreadyExists => temporary = error.file,
+            Err(error) if error.error.kind() == ErrorKind::AlreadyExists => {
+                // Имя занято, пробуем следующий номер с тем же временным файлом.
+                temporary = error.file;
+            }
             Err(error) => {
                 return Err(format!(
                     "Не удалось создать «{}». {}",
@@ -168,7 +223,12 @@ fn create_backup(stage: &Path, replacement: &Replacement) -> Result<PathBuf, Str
     unreachable!()
 }
 
-fn rollback(
+/// Откатывает уже применённые замены и удаляет созданные резервные копии.
+///
+/// Исходные файлы восстанавливаются в обратном порядке. Если восстановить
+/// хотя бы один файл не удалось, временная папка сохраняется на диске,
+/// чтобы пользователь не потерял единственную копию данных.
+fn rollback_replacements(
     stage: TempDir,
     applied: Vec<(PathBuf, NamedTempFile)>,
     backups: Vec<PathBuf>,
@@ -183,6 +243,8 @@ fn rollback(
                 target.display(),
                 restore.error
             ));
+            // Сохраняем временный файл с исходником, если его не удалось
+            // вернуть на место, и сообщаем путь пользователю.
             if let Ok((_, copy)) = restore.file.keep() {
                 error.push_str(&format!(
                     " Исходная копия находится в «{}».",
@@ -196,11 +258,15 @@ fn rollback(
         let _ = stage.keep();
         error
     } else {
-        remove_backups(error, backups)
+        remove_backup_copies(error, backups)
     }
 }
 
-fn remove_backups(mut error: String, backups: Vec<PathBuf>) -> String {
+/// Удаляет созданные при публикации резервные копии.
+///
+/// Ошибки удаления дописываются к исходному сообщению об ошибке, чтобы
+/// пользователь знал о оставшихся файлах `.back`.
+fn remove_backup_copies(mut error: String, backups: Vec<PathBuf>) -> String {
     for backup in backups {
         if let Err(remove_error) = fs::remove_file(&backup) {
             error.push_str(&format!(
@@ -212,22 +278,26 @@ fn remove_backups(mut error: String, backups: Vec<PathBuf>) -> String {
     error
 }
 
-fn temporary_file(directory: &Path) -> Result<NamedTempFile, String> {
+/// Создаёт временный файл внутри папки подготовки обновления.
+fn temporary_update_file(directory: &Path) -> Result<NamedTempFile, String> {
     NamedTempFile::new_in(directory)
         .map_err(|error| format!("Не удалось создать временный файл обновления. {error}"))
 }
 
-fn copy(source: &Path, destination: &Path) -> Result<(), String> {
+/// Копирует файл и преобразует ошибку в понятное сообщение.
+fn copy_file(source: &Path, destination: &Path) -> Result<(), String> {
     fs::copy(source, destination)
         .map(|_| ())
-        .map_err(|error| file_error(source, error))
+        .map_err(|error| copy_error(source, error))
 }
 
-fn file_error(path: &Path, error: io::Error) -> String {
+/// Формирует сообщение об ошибке копирования файла.
+fn copy_error(path: &Path, error: io::Error) -> String {
     format!("Не удалось скопировать «{}». {error}", path.display())
 }
 
-fn file_changed(path: &Path) -> String {
+/// Формирует сообщение о том, что файл изменился после проверки.
+fn file_changed_message(path: &Path) -> String {
     format!(
         "«{}» изменился после проверки. Проверьте обновления ещё раз.",
         path.display()

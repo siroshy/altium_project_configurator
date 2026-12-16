@@ -1,3 +1,6 @@
+// Общая логика интерфейса: навигация по вкладкам, каталоги, модули,
+// выбранный состав проекта, строка состояния и запуск сборки.
+
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -22,11 +25,18 @@ let destination = "";
 let destinationEdited = false;
 const boardRequiredMessage = "Выберите плату на вкладке «Сборка из каталога» перед сборкой проекта.";
 
+/**
+ * Вызывает команду Tauri или возвращает ошибку, если интерфейс открыт вне
+ * приложения.
+ */
 function invoke(command, args) {
   const tauri = window.__TAURI__?.core;
   return tauri ? tauri.invoke(command, args) : Promise.reject("Откройте интерфейс в приложении Tauri.");
 }
 
+/**
+ * Создаёт DOM-элемент с необязательным классом и текстом.
+ */
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -34,6 +44,9 @@ function element(tag, className, text) {
   return node;
 }
 
+/**
+ * Создаёт кнопку с обработчиком нажатия.
+ */
 function button(text, className, action) {
   const node = element("button", className, text);
   node.type = "button";
@@ -41,6 +54,9 @@ function button(text, className, action) {
   return node;
 }
 
+/**
+ * Показывает вкладку этапа и обновляет кнопки перехода и строку состояния.
+ */
 function showTab(id, focus = false) {
   if (activeTab !== id) $("workspace").scrollTop = 0;
   if (id !== "catalog") $("catalog-filter").open = false;
@@ -53,6 +69,9 @@ function showTab(id, focus = false) {
   renderStatus();
 }
 
+/**
+ * Переключает активную вкладку в группе и при необходимости передаёт ей фокус.
+ */
 function activateTabs(list, selectedTab, focus) {
   for (const tab of list) {
     const active = tab === selectedTab;
@@ -63,6 +82,9 @@ function activateTabs(list, selectedTab, focus) {
   }
 }
 
+/**
+ * Назначает вкладкам обработку мыши и клавиш со стрелками, Home и End.
+ */
 function bindTabs(list, activate) {
   for (const [index, tab] of list.entries()) {
     tab.addEventListener("click", () => activate(tab, false));
@@ -80,6 +102,10 @@ function bindTabs(list, activate) {
 bindTabs(tabs, (tab, focus) => showTab(tab.dataset.tab, focus));
 bindTabs(moduleTabs, (tab, focus) => activateTabs(moduleTabs, tab, focus));
 
+/**
+ * Переходит к следующему или предыдущему этапу, проверяя имя проекта перед
+ * выходом из него.
+ */
 function moveStage(offset) {
   if (offset > 0 && activeTab === "project" && !projectName()) {
     $("project-name")?.focus();
@@ -90,12 +116,18 @@ function moveStage(offset) {
   if (target) showTab(target.dataset.tab, true);
 }
 
+/**
+ * Устанавливает или очищает сообщение для указанного этапа.
+ */
 function setStatus(stage, text = "", kind = "") {
   if (text) stageMessages.set(stage, { text, kind });
   else stageMessages.delete(stage);
   if (stage === activeTab) renderStatus();
 }
 
+/**
+ * Показывает сообщение текущего этапа, подсказку поля или сводку контекста.
+ */
 function renderStatus() {
   const fieldHelp = activeTab === "project" && projectParameterHelp();
   const { text, kind } = stageMessages.get(activeTab)
@@ -107,6 +139,9 @@ function renderStatus() {
   status.title = text;
 }
 
+/**
+ * Формирует краткое описание текущего этапа для строки состояния.
+ */
 function stageContext() {
   const name = projectName();
   switch (activeTab) {
@@ -142,6 +177,9 @@ function stageContext() {
   }
 }
 
+/**
+ * Отрисовывает список каталогов с флажками видимости.
+ */
 function renderCatalogs() {
   const list = $("catalogs");
   list.replaceChildren();
@@ -167,6 +205,9 @@ function renderCatalogs() {
   }
 }
 
+/**
+ * Пересчитывает видимые каталоги и репозитории и обновляет фильтр модулей.
+ */
 function updateCatalogVisibility() {
   const visible = [...catalogs.values()].filter((catalog) => {
     return !catalog.error && (catalog === standardCatalog || !hiddenCatalogs.has(catalog.id));
@@ -180,6 +221,10 @@ function updateCatalogVisibility() {
   if (activeTab === "catalog") renderStatus();
 }
 
+/**
+ * Загружает встроенный каталог стандартных модулей или создаёт недоступную
+ * заглушку.
+ */
 async function loadStandardCatalog() {
   try {
     standardCatalog = await invoke("load_standard_catalog");
@@ -188,6 +233,10 @@ async function loadStandardCatalog() {
   }
 }
 
+/**
+ * Синхронизирует каталоги и карточки модулей с новым составом, сохраняя
+ * выбранные модули.
+ */
 function syncCatalogs(sources, refresh = false) {
   catalogs.clear();
   // Каталог из defaults не входит в настройки пользователя. При обновлении берём
@@ -231,6 +280,9 @@ function syncCatalogs(sources, refresh = false) {
   return Promise.all(updates);
 }
 
+/**
+ * Запускает очередь загрузки тегов, не превышая лимит одновременных запросов.
+ */
 function pumpQueue() {
   while (tagLoads.length && loading < 4) {
     const { repo, refresh, resolve } = tagLoads.shift();
@@ -247,6 +299,9 @@ function pumpQueue() {
   }
 }
 
+/**
+ * Пересканирует стандартный каталог и обновляет теги видимых репозиториев.
+ */
 async function refreshCatalogs() {
   const control = $("refresh-catalogs");
   if (control.disabled) return;
@@ -264,6 +319,10 @@ async function refreshCatalogs() {
   }
 }
 
+/**
+ * Загружает теги репозитория и выбирает подходящую версию модуля для
+ * предпросмотра.
+ */
 async function refreshTags(repo, refresh = false) {
   repo.refreshing = true;
   if (refresh) {
@@ -303,6 +362,10 @@ async function refreshTags(repo, refresh = false) {
   }
 }
 
+/**
+ * Загружает метаданные и предпросмотр выбранного тега с защитой от устаревших
+ * ответов.
+ */
 async function changeVersion(repo, tag) {
   const revision = ++repo.revision;
   const wasSelected = repo.selected;
@@ -332,6 +395,9 @@ async function changeVersion(repo, tag) {
   renderModule(repo);
 }
 
+/**
+ * Отрисовывает карточку модуля и переносит её в группу по типу документа.
+ */
 function renderModule(repo) {
   const { card, preview } = repo;
   const metadata = preview?.metadata;
@@ -399,6 +465,10 @@ function renderModule(repo) {
   if (activeTab === "catalog") renderStatus();
 }
 
+/**
+ * Добавляет или убирает модуль из состава проекта с проверкой единственной
+ * платы.
+ */
 function toggleModule(repo) {
   const board = repo.preview.metadata.type === "pcb";
   if (!repo.selected && board && selectedBoard()) {
@@ -412,6 +482,10 @@ function toggleModule(repo) {
   renderSummary();
 }
 
+/**
+ * Фильтрует карточки по поисковому запросу и обновляет счётчики и пустые
+ * состояния.
+ */
 function filterModules() {
   const query = $("module-search").value.trim().toLocaleLowerCase();
   const counts = { pcb: 0, schematic: 0 };
@@ -451,14 +525,23 @@ function filterModules() {
   }
 }
 
+/**
+ * Возвращает выбранные для сборки модули.
+ */
 function selectedModules() {
   return [...repositories.values()].filter((repo) => repo.selected);
 }
 
+/**
+ * Находит выбранную печатную плату среди модулей.
+ */
 function selectedBoard(modules = selectedModules()) {
   return modules.find((repo) => repo.kind === "pcb");
 }
 
+/**
+ * Обновляет сводку выбранных модулей, имён выходных файлов и папки назначения.
+ */
 function renderSummary() {
   const name = projectName();
   const selected = selectedModules();
@@ -479,10 +562,17 @@ function renderSummary() {
   renderStatus();
 }
 
+/**
+ * Возвращает введённое имя проекта без пробелов по краям.
+ */
 function projectName() {
   return $("project-name")?.value.trim() || "";
 }
 
+/**
+ * Добавляет строку выбранного модуля или файла с необязательной кнопкой
+ * удаления.
+ */
 function addLine(target, name, detail, remove) {
   const line = element("div", "selection-line");
   const body = element("div");

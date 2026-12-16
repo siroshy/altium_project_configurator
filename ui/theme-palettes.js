@@ -1,3 +1,5 @@
+// Встроенные палитры тёмной и светлой тем и подписи цветов.
+
 "use strict";
 
 const defaultPalettePreset = "slate";

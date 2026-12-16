@@ -1,3 +1,6 @@
+// Редактор оформления: пресеты палитр, переопределения цветов
+// и расчёт контрастных цветов текста и элементов управления.
+
 "use strict";
 
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -7,10 +10,17 @@ const paletteVariantSelect = $("settings-palette-variant");
 const colorControls = new Map();
 let appearanceDraft;
 
+/**
+ * Приводит корректный цвет #RRGGBB к нижнему регистру.
+ */
 function normalizeColor(color) {
   return /^#[0-9a-f]{6}$/i.test(color ?? "") ? color.toLowerCase() : undefined;
 }
 
+/**
+ * Преобразует сохранённые настройки оформления в черновик с учётом старого
+ * акцента.
+ */
 function appearanceFromSettings(settings) {
   const saved = settings.appearance;
   const preset = Object.hasOwn(themePalettes, saved?.preset) ? saved.preset : defaultPalettePreset;
@@ -31,22 +41,37 @@ function appearanceFromSettings(settings) {
   return appearance;
 }
 
+/**
+ * Определяет фактическую тему dark или light по выбранному режиму.
+ */
 function activeThemeVariant(mode) {
   return mode === "system" ? (systemTheme.matches ? "dark" : "light") : mode;
 }
 
+/**
+ * Объединяет цвета пресета с переопределениями темы.
+ */
 function paletteColors(appearance, variant) {
   return { ...themePalettes[appearance.preset][variant], ...appearance[variant] };
 }
 
+/**
+ * Разбирает цвет #RRGGBB в массив трёх каналов RGB.
+ */
 function colorChannels(color) {
   return [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16));
 }
 
+/**
+ * Смешивает два цвета RGB с заданной долей второго цвета.
+ */
 function mixChannels(first, second, weight) {
   return first.map((channel, index) => Math.round(channel + (second[index] - channel) * weight));
 }
 
+/**
+ * Вычисляет относительную яркость цветовых каналов по формуле WCAG.
+ */
 function luminance(channels) {
   const [red, green, blue] = channels.map((channel) => {
     const value = channel / 255;
@@ -55,14 +80,24 @@ function luminance(channels) {
   return .2126 * red + .7152 * green + .0722 * blue;
 }
 
+/**
+ * Вычисляет контраст двух яркостей.
+ */
 function contrast(first, second) {
   return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
 }
 
+/**
+ * Выбирает чёрный или белый текст для заданного фона.
+ */
 function contrastingInk(background) {
   return luminance(background) > .179 ? [0, 0, 0] : [255, 255, 255];
 }
 
+/**
+ * Подбирает ближайший к выбранному цвет, обеспечивающий читаемый контраст с
+ * фоном.
+ */
 function readableColor(color, background) {
   const backgroundLuminance = luminance(background);
   const target = contrastingInk(background);
@@ -75,6 +110,9 @@ function readableColor(color, background) {
   return target;
 }
 
+/**
+ * Применяет палитру темы к CSS-переменным документа.
+ */
 function applyThemePalette(variant, colors) {
   const root = document.documentElement;
   const background = colorChannels(colors.background);
@@ -105,11 +143,17 @@ function applyThemePalette(variant, colors) {
   }
 }
 
+/**
+ * Применяет сохранённую тему и цвета без открытия редактора.
+ */
 function applySavedAppearance(settings) {
   const variant = activeThemeVariant(settings.theme);
   applyThemePalette(variant, paletteColors(appearanceFromSettings(settings), variant));
 }
 
+/**
+ * Показывает в редакторе цвета выбранного варианта темы.
+ */
 function previewAppearance() {
   const variant = paletteVariantSelect.value;
   const colors = paletteColors(appearanceDraft, variant);
@@ -120,12 +164,18 @@ function previewAppearance() {
   applyThemePalette(variant, colors);
 }
 
+/**
+ * Синхронизирует предпросмотр темы с выбором системной или явной схемы.
+ */
 function selectPreviewVariant() {
   $("settings-palette-variant-field").hidden = themeSelect.value !== "system";
   paletteVariantSelect.value = activeThemeVariant(themeSelect.value);
   previewAppearance();
 }
 
+/**
+ * Открывает редактор оформления с сохранёнными настройками.
+ */
 function openAppearanceEditor(settings) {
   appearanceDraft = appearanceFromSettings(settings);
   themeSelect.value = settings.theme;
@@ -133,6 +183,9 @@ function openAppearanceEditor(settings) {
   selectPreviewVariant();
 }
 
+/**
+ * Собирает поля оформления для сохранения настроек.
+ */
 function appearanceForSave() {
   return { theme: themeSelect.value, appearance: appearanceDraft };
 }

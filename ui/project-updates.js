@@ -1,3 +1,6 @@
+// Режим открытого проекта: обзор, проверка и применение обновлений
+// модулей и смена источника модуля.
+
 "use strict";
 
 const updateGroupLabels = {
@@ -15,12 +18,18 @@ let projectUpdateCheck = null;
 let projectUpdateBusy = false;
 let editedSourceIndex = null;
 
+/**
+ * Открывает обзор проекта в режиме обновлений со стандартными флажками.
+ */
 function openProjectForUpdates(project) {
   $("generate-project-backups").checked = true;
   setProjectForUpdates(project);
   showProjectUpdateStatus();
 }
 
+/**
+ * Сохраняет текущий проект и результат проверки и перерисовывает экран.
+ */
 function setProjectForUpdates(project, check = null) {
   updateProject = project;
   projectUpdateCheck = check;
@@ -29,12 +38,18 @@ function setProjectForUpdates(project, check = null) {
   renderProjectUpdateGroups();
 }
 
+/**
+ * Показывает сообщение или ошибку над списком обновлений.
+ */
 function showProjectUpdateStatus(message = "", error = false) {
   const status = $("project-update-status");
   status.textContent = message;
   status.classList.toggle("project-update-warning", error);
 }
 
+/**
+ * Обновляет доступность кнопок и флажков обновления.
+ */
 function updateProjectActions() {
   $("show-home").disabled = projectUpdateBusy;
   $("check-project-updates").disabled = projectUpdateBusy || !updateProject?.modules.length;
@@ -48,6 +63,9 @@ function updateProjectActions() {
   }
 }
 
+/**
+ * Группирует модули по статусу обновления и отрисовывает список.
+ */
 function renderProjectUpdateGroups() {
   const notice = updateProject.lockError
     ?? (!updateProject.modules.length ? "В APClock нет модулей." : "");
@@ -73,6 +91,10 @@ function renderProjectUpdateGroups() {
   updateProjectActions();
 }
 
+/**
+ * Создаёт строку модуля с флажком, версиями, замечаниями и кнопкой смены
+ * источника.
+ */
 function renderUpdateModule(index, module, result) {
   const item = element("li");
   const row = element("div", "project-update-row");
@@ -107,18 +129,27 @@ function renderUpdateModule(index, module, result) {
   return item;
 }
 
+/**
+ * Форматирует подпись с именем тега.
+ */
 function renderUpdateTag(label, tag) {
   const text = element("span", "hint", `${label} `);
   text.append(element("code", "", tag));
   return text;
 }
 
+/**
+ * Возвращает пояснение для изменённого или непроверенного файла модуля.
+ */
 function integrityNotice(integrity) {
   if (integrity === "modified") return "В модуль внесены изменения.";
   if (integrity === "unknown") return "Не удалось сверить файл с оригиналом.";
   return "";
 }
 
+/**
+ * Запрашивает проверку обновлений и показывает её результат.
+ */
 async function checkExistingProjectUpdates() {
   projectUpdateCheck = null;
   selectedModuleUpdates.clear();
@@ -144,6 +175,10 @@ async function checkExistingProjectUpdates() {
   }
 }
 
+/**
+ * Показывает подтверждение с перечнем выбранных файлов и режимом резервных
+ * копий.
+ */
 function askToUpdateProject() {
   const list = $("confirm-update-modules");
   list.replaceChildren();
@@ -165,6 +200,9 @@ function askToUpdateProject() {
   projectUpdateForm.showModal();
 }
 
+/**
+ * Отправляет запрос на обновление выбранных модулей и обновляет экран.
+ */
 async function applyExistingProjectUpdates() {
   const check = projectUpdateCheck;
   const selections = [...selectedModuleUpdates].map((index) => {
@@ -202,6 +240,9 @@ async function applyExistingProjectUpdates() {
   }
 }
 
+/**
+ * Открывает диалог смены источника для указанного модуля.
+ */
 function editModuleSource(index) {
   const module = updateProject.modules[index];
   editedSourceIndex = index;
@@ -212,16 +253,25 @@ function editModuleSource(index) {
   $("module-source-input").focus();
 }
 
+/**
+ * Показывает или скрывает ошибку в диалоге смены источника.
+ */
 function showModuleSourceError(error = "") {
   const message = $("module-source-error");
   message.textContent = error;
   message.hidden = !error;
 }
 
+/**
+ * Блокирует элементы диалога смены источника на время операции.
+ */
 function setModuleSourceBusy(busy) {
   for (const control of moduleSourceDialog.querySelectorAll("button, input")) control.disabled = busy;
 }
 
+/**
+ * Открывает выбор папки для локального пути к репозиторию модуля.
+ */
 async function chooseModuleSource() {
   const input = $("module-source-input");
   showModuleSourceError();
@@ -238,6 +288,9 @@ async function chooseModuleSource() {
   }
 }
 
+/**
+ * Сохраняет новый источник модуля в APClock.
+ */
 async function saveModuleSource(event) {
   event.preventDefault();
   const index = editedSourceIndex;

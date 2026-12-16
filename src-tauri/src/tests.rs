@@ -1,3 +1,6 @@
+//! Интеграционные тесты приложения: сборка проекта, настройки,
+//! каталоги, кэш модулей и обновления существующих проектов.
+
 use crate::{
     catalog::{CatalogImport, ModulePreview, ModuleVersion},
     git, module_cache, project, project_repository,
@@ -12,6 +15,7 @@ use std::{fs, path::Path, process::Command};
 #[path = "project_update_tests.rs"]
 mod project_update_tests;
 
+/// Выполняет команду Git в тестовом репозитории от имени тестового пользователя.
 fn git_fixture(repository: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .current_dir(repository)
@@ -38,6 +42,8 @@ fn git_fixture(repository: &Path, args: &[&str]) -> String {
         .to_owned()
 }
 
+/// Проверяет ветку, последний коммит и теги на HEAD, а также скрытие
+/// служебных параметров проекта.
 #[test]
 fn shows_release_status_from_tags_at_head_and_hides_internal_parameters() {
     let workspace = tempfile::tempdir().unwrap();
@@ -97,6 +103,7 @@ fn shows_release_status_from_tags_at_head_and_hides_internal_parameters() {
     assert_eq!(detached["git"]["commit"]["tagged"], true);
 }
 
+/// Создаёт тестовый Git-репозиторий модуля с двумя тегами `v1.0.0` и `v2.0.0`.
 fn module(path: &Path, filename: &str, kind: &str) {
     fs::create_dir_all(path.join("metadata")).unwrap();
     git_fixture(path, &["init", "--template=", "-q"]);
@@ -126,6 +133,7 @@ fn module(path: &Path, filename: &str, kind: &str) {
     git_fixture(path, &["tag", "v2.0.0"]);
 }
 
+/// Записывает тестовый JSON-каталог в файл и возвращает адрес его репозитория.
 fn catalog(path: &Path, repository: &str) -> String {
     fs::write(
         path,
@@ -141,8 +149,9 @@ fn catalog(path: &Path, repository: &str) -> String {
     value["repositories"][0].as_str().unwrap().to_owned()
 }
 
+/// Возвращает JSON-описание выбранной версии модуля для запроса сборки.
 fn selected(repository: &str, tag_name: &str) -> serde_json::Value {
-    let tags = git::tags(repository).unwrap();
+    let tags = git::remote_tags(repository).unwrap();
     assert_eq!(
         tags.iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>(),
         ["v2.0.0", "v1.0.0"]
@@ -151,6 +160,7 @@ fn selected(repository: &str, tag_name: &str) -> serde_json::Value {
     json!({ "repository": repository, "tag": tag })
 }
 
+/// Собирает проект из переданных модулей без кэша.
 fn assemble(
     destination: &Path,
     name: &str,
@@ -165,6 +175,8 @@ fn assemble(
     project::build(request, None)
 }
 
+/// Проверяет переименование выходных документов, отклонение недопустимых имён
+/// и конфликтов имён без создания проекта.
 #[test]
 fn renames_only_project_outputs_and_checks_filename_collisions() {
     let workspace = tempfile::tempdir().unwrap();
@@ -256,6 +268,8 @@ fn renames_only_project_outputs_and_checks_filename_collisions() {
     );
 }
 
+/// Проверяет варианты инициализации Git: пустой репозиторий, README и
+/// рабочую ветку с коммитом файлов проекта.
 #[test]
 fn initializes_project_repositories_with_the_selected_commit_history() {
     const ISOLATED_GIT_CONFIG: &str = "ALTIUM_TEST_PROJECT_REPOSITORY";
@@ -374,6 +388,8 @@ fn initializes_project_repositories_with_the_selected_commit_history() {
     assert!(project_repository::verify_empty_origin(origin.to_str().unwrap()).is_ok());
 }
 
+/// Проверяет отказ от непустого origin и некорректных параметров Git до
+/// публикации проекта.
 #[test]
 fn rejects_nonempty_origin_and_invalid_git_options_before_publishing_project() {
     let workspace = tempfile::tempdir().unwrap();
@@ -435,6 +451,8 @@ fn rejects_nonempty_origin_and_invalid_git_options_before_publishing_project() {
     }
 }
 
+/// Проверяет сборку схем из каталогов и платы из стандартных модулей,
+/// предпросмотр модуля и исключение сборки без платы.
 #[test]
 fn assembles_tagged_schematics_and_a_selected_standard_board() {
     let workspace = tempfile::tempdir().unwrap();
@@ -449,10 +467,13 @@ fn assembles_tagged_schematics_and_a_selected_standard_board() {
         &root.join("second.json"),
         root.join("second").to_str().unwrap(),
     );
-    let user_directory = root.join(".altium_pc");
-    let standard_board = user_directory.join("defaults/Платы/standard board");
+    let user_data_directory = root.join(".altium_pc");
+    let standard_board = user_data_directory.join("defaults/Платы/standard board");
     module(&standard_board, "Standard.PcbDoc", "pcb");
-    let standard = serde_json::to_value(standard_catalog::load(&user_directory)).unwrap();
+    let standard = serde_json::to_value(standard_catalog::load_standard_catalog(
+        &user_data_directory,
+    ))
+    .unwrap();
     let board_address = standard["repositories"][0].as_str().unwrap();
     assert_eq!(Path::new(board_address), standard_board);
     let board = selected(board_address, "v1.0.0");
@@ -500,12 +521,14 @@ fn assembles_tagged_schematics_and_a_selected_standard_board() {
     assert_eq!(fs::read_dir(&project).unwrap().count(), 5);
 }
 
+/// Проверяет поиск стандартных модулей в папке `defaults` без рабочей копии
+/// Git и без подключения пользовательских каталогов.
 #[test]
 fn scans_standard_modules_without_user_catalogs_or_a_working_tree() {
     let workspace = tempfile::tempdir().unwrap();
     let directory = workspace.path();
     let defaults = directory.join("defaults");
-    let empty = serde_json::to_value(standard_catalog::load(directory)).unwrap();
+    let empty = serde_json::to_value(standard_catalog::load_standard_catalog(directory)).unwrap();
     assert_eq!(empty["name"], "Стандартные модули");
     assert_eq!(empty["repositories"], json!([]));
     assert!(empty.get("error").is_none());
@@ -528,13 +551,14 @@ fn scans_standard_modules_without_user_catalogs_or_a_working_tree() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(&source, defaults.join("external link")).unwrap();
 
-    let loaded = serde_json::to_value(standard_catalog::load(directory)).unwrap();
+    let loaded = serde_json::to_value(standard_catalog::load_standard_catalog(directory)).unwrap();
     assert_eq!(loaded["id"], empty["id"]);
     assert_eq!(loaded["repositories"], json!([bare]));
-    assert_eq!(git::tags(bare.to_str().unwrap()).unwrap().len(), 2);
+    assert_eq!(git::remote_tags(bare.to_str().unwrap()).unwrap().len(), 2);
     assert!(!directory.join("settings.json").exists());
 }
 
+/// Проверяет, что проект принимает ровно одну печатную плату.
 #[test]
 fn accepts_one_catalog_pcb_and_rejects_two() {
     let workspace = tempfile::tempdir().unwrap();
@@ -556,6 +580,8 @@ fn accepts_one_catalog_pcb_and_rejects_two() {
     assert!(!root.join("One/default.PcbDoc").exists());
 }
 
+/// Проверяет отказ от перезаписи существующей папки и использования
+/// перемещённого тега.
 #[test]
 fn preserves_existing_project_and_rejects_a_moved_tag() {
     let workspace = tempfile::tempdir().unwrap();
@@ -583,6 +609,8 @@ fn preserves_existing_project_and_rejects_a_moved_tag() {
     );
 }
 
+/// Проверяет, что команда полей проекта возвращает только видимые поля
+/// с непустыми подсказками.
 #[test]
 fn project_fields_command_returns_visible_fields_with_help() {
     let groups = serde_json::to_value(crate::project_fields()).unwrap();
@@ -600,6 +628,8 @@ fn project_fields_command_returns_visible_fields_with_help() {
     }
 }
 
+/// Проверяет порядок параметров `.PrjPcb`, подстановку имени проекта,
+/// значений формы, значений по умолчанию и пустых полей.
 #[test]
 fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
     let workspace = tempfile::tempdir().unwrap();
@@ -636,6 +666,7 @@ fn exports_template_parameters_in_order_with_defaults_and_blank_fields() {
     assert_eq!(contents.matches("[Parameter").count(), 27);
 }
 
+/// Проверяет отклонение многострочного значения параметра до создания папки.
 #[test]
 fn rejects_multiline_project_parameter_before_creating_output() {
     let workspace = tempfile::tempdir().unwrap();
@@ -651,6 +682,7 @@ fn rejects_multiline_project_parameter_before_creating_output() {
     assert_eq!(fs::read_dir(workspace.path()).unwrap().count(), 0);
 }
 
+/// Проверяет сохранение настроек и неизменность файла при ошибке проверки.
 #[test]
 fn persists_user_settings_and_preserves_them_when_validation_fails() {
     let workspace = tempfile::tempdir().unwrap();
@@ -687,6 +719,8 @@ fn persists_user_settings_and_preserves_them_when_validation_fails() {
     );
 }
 
+/// Проверяет удаление устаревших значений по умолчанию для конкретного проекта
+/// при чтении и сохранении настроек.
 #[test]
 fn drops_legacy_project_specific_defaults_and_keeps_reusable_values() {
     let workspace = tempfile::tempdir().unwrap();
@@ -731,6 +765,8 @@ fn drops_legacy_project_specific_defaults_and_keeps_reusable_values() {
     assert_eq!(saved["projectDefaults"], reusable);
 }
 
+/// Проверяет сохранение цветовых переопределений для обеих тем и отказ от
+/// некорректного цвета.
 #[test]
 fn persists_palette_overrides_for_both_themes_and_rejects_invalid_colors() {
     let workspace = tempfile::tempdir().unwrap();
@@ -759,6 +795,8 @@ fn persists_palette_overrides_for_both_themes_and_rejects_invalid_colors() {
     assert!(loaded.get("accent").is_none());
 }
 
+/// Проверяет отклонение относительных путей в каталогах и допустимость
+/// сетевых Git-адресов.
 #[test]
 fn rejects_relative_repository_paths_in_catalogs() {
     for relative in [
@@ -783,10 +821,12 @@ fn rejects_relative_repository_paths_in_catalogs() {
         "https://git.example.com/module.git",
         "git@git.example.com:modules/module.git",
     ] {
-        assert_eq!(git::repository_address(remote).unwrap(), remote);
+        assert_eq!(git::validate_repository_address(remote).unwrap(), remote);
     }
 }
 
+/// Проверяет сохранение копии каталога с BOM, сокращение описания,
+/// независимость от исходного файла и удаление только своих копий.
 #[test]
 fn saves_catalog_copies_independently_of_originals_and_deletes_only_managed_files() {
     let workspace = tempfile::tempdir().unwrap();
@@ -840,6 +880,8 @@ fn saves_catalog_copies_independently_of_originals_and_deletes_only_managed_file
     assert_eq!(fs::read(moved_source).unwrap(), contents.as_bytes());
 }
 
+/// Проверяет перенос путей старых каталогов в сохранённые копии и
+/// удаление устаревшего подключения стандартной платы.
 #[test]
 fn migrates_legacy_catalog_paths_and_keeps_rejected_catalogs_removable() {
     let workspace = tempfile::tempdir().unwrap();
@@ -899,6 +941,8 @@ fn migrates_legacy_catalog_paths_and_keeps_rejected_catalogs_removable() {
     );
 }
 
+/// Проверяет офлайн-работу с кэшем тегов и снимков модулей и обнаружение
+/// перемещённого тега при обращении к репозиторию.
 #[test]
 fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
     let workspace = tempfile::tempdir().unwrap();
@@ -909,7 +953,7 @@ fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
     let address = repository.to_str().unwrap();
     let old = selected(address, "v1.0.0");
     let version = serde_json::from_value(old.clone()).unwrap();
-    module_cache::tags(Some(&cache), address, false).unwrap();
+    module_cache::cached_tags(Some(&cache), address, false).unwrap();
     ModulePreview::load(&version, Some(&cache)).unwrap();
 
     let assemble = |name| {
@@ -930,12 +974,12 @@ fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
 
     fs::rename(&repository, root.join("unavailable")).unwrap();
     assert_eq!(
-        module_cache::tags(Some(&cache), address, false)
+        module_cache::cached_tags(Some(&cache), address, false)
             .unwrap()
             .len(),
         2
     );
-    assert!(module_cache::tags(Some(&cache), address, true).is_err());
+    assert!(module_cache::cached_tags(Some(&cache), address, true).is_err());
     ModulePreview::load(&version, Some(&cache)).unwrap();
     assemble("Offline").unwrap();
     assert_eq!(
@@ -943,7 +987,7 @@ fn uses_cached_modules_offline_and_detects_a_moved_tag_online() {
         b"first version"
     );
 
-    module_cache::clear(&cache).unwrap();
-    assert!(module_cache::tags(Some(&cache), address, false).is_err());
+    module_cache::clear_cache(&cache).unwrap();
+    assert!(module_cache::cached_tags(Some(&cache), address, false).is_err());
     assert!(ModulePreview::load(&version, Some(&cache)).is_err());
 }

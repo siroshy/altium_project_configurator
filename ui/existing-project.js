@@ -1,5 +1,11 @@
+// Отрисовка обзора открытого проекта: параметры, файлы, модули
+// APClock и сведения Git.
+
 "use strict";
 
+/**
+ * Отрисовывает обзор открытого проекта: параметры, файлы, модули и замечания.
+ */
 function renderOpenedProject(project) {
   $("opened-project-name").textContent = project.fileName;
   $("opened-project-path").textContent = project.projectFile;
@@ -36,6 +42,9 @@ function renderOpenedProject(project) {
   $("opened-project-files").replaceChildren(files);
 }
 
+/**
+ * Добавляет в обзор сведения Git: статус выпуска, дату, ветку и коммит.
+ */
 function appendProjectGitParameters(list, git) {
   const commit = git?.commit;
   const hasReleaseStatus = git && (!commit || commit.tagged !== null);

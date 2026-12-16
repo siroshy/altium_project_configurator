@@ -1,3 +1,5 @@
+// Черновик имён выходных файлов проекта на вкладке сохранения.
+
 "use strict";
 
 // Имена живут в черновике, отдельно от метаданных модулей. Ключ — конкретная
@@ -6,6 +8,10 @@ let projectOutputNames = new WeakMap();
 const outputNameEditors = new WeakMap();
 let completedProjectOutput = null;
 
+/**
+ * Формирует описание модуля для запроса сборки с пользовательским именем
+ * файла.
+ */
 function moduleBuildRequest(repo) {
   const outputStem = projectOutputNames.get(repo.version)?.trim();
   return {
@@ -15,10 +21,17 @@ function moduleBuildRequest(repo) {
   };
 }
 
+/**
+ * Запоминает успешную сборку, чтобы заблокировать имена до следующего проекта.
+ */
 function markProjectOutputCompleted(name, destination) {
   completedProjectOutput = { name, destination };
 }
 
+/**
+ * Отрисовывает редакторы имён выходных файлов и сохраняет ввод при
+ * перерисовке.
+ */
 function renderProjectOutputFiles(selected, name, destination) {
   // После сборки сохраняем на экране фактические имена. Следующий проект с новым
   // именем или папкой начинает с исходных имён файлов каталога.

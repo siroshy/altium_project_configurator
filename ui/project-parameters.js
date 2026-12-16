@@ -1,9 +1,15 @@
+// Таблица параметров проекта, подсказки к полям и подстановка
+// значений по умолчанию.
+
 "use strict";
 
 const editedProjectFields = new Set();
 let hoveredParameterRow = null;
 let focusedParameterRow = null;
 
+/**
+ * Возвращает подсказку активной строки параметра для строки состояния.
+ */
 function projectParameterHelp() {
   // Пока пользователь редактирует поле, сохраняем его пояснение при движении мыши.
   for (const row of [focusedParameterRow, hoveredParameterRow]) {
@@ -12,6 +18,10 @@ function projectParameterHelp() {
   return "";
 }
 
+/**
+ * Строит таблицу параметров проекта из схемы и назначает обработчики
+ * подсказок.
+ */
 function renderProjectFields(groups) {
   for (const group of groups) {
     const body = $(group.primary ? "primary-parameters" : "extra-parameters");
@@ -79,6 +89,9 @@ function renderProjectFields(groups) {
   renderSummary();
 }
 
+/**
+ * Подставляет значения по умолчанию в неотредактированные поля проекта.
+ */
 function updateProjectDefaults() {
   for (const field of projectFieldGroups.flatMap((group) => group.fields)) {
     if (field.readOnly || editedProjectFields.has(field.key)) continue;

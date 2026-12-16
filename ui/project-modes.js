@@ -1,15 +1,24 @@
+// Переключение режимов приложения: главная, создание проекта
+// и работа с существующим проектом.
+
 "use strict";
 
 const createProjectButton = $("create-project");
 const openProjectButton = $("open-project");
 const existingProjectTabs = [...$("existing-project-tabs").querySelectorAll('[role="tab"]')];
 
+/**
+ * Переключает вкладку открытого проекта и панель действий обновления.
+ */
 function showExistingProjectTab(tab, focus) {
   if (tab?.getAttribute("aria-selected") !== "true") $("workspace").scrollTop = 0;
   activateTabs(existingProjectTabs, tab, focus);
   $("update-stage-bar").hidden = tab?.id !== "tab-updates";
 }
 
+/**
+ * Показывает выбранный режим приложения и соответствующую навигацию.
+ */
 function showProjectMode(mode) {
   const isHome = mode === "home";
   const isCreation = mode === "create";
@@ -31,6 +40,9 @@ function showProjectMode(mode) {
   if (isCreation) syncCatalogs(new Map(catalogs));
 }
 
+/**
+ * Открывает диалог выбора существующего проекта и загружает его обзор.
+ */
 async function openExistingProject() {
   const status = $("project-open-status");
   status.textContent = "";
